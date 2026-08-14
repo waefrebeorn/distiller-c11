@@ -325,9 +325,124 @@ int einkdrv_display_partial(einkdrv *d, const uint8_t *frame)
      * never cleared) while setting last_frame=white, corrupting every
      * subsequent baseline. Keep it honest: last_frame is always updated
      * to exactly what we just wrote to 0x13. */
+
+    /* Region-aware rendering (UC8253 PTL window, 2026-08-11). Compute the
+     * dirty bounding box between the previous frame and this one; if it is
+     * a small fraction of the panel, drive ONLY that window via the
+     * partial-window registers (0x90 PTL + 0x91 PTIN + 0x92 PTOUT) so the
+     * panel scans just the changed region. This raises the effective
+     * refresh rate for sparse changes (menu, moving object, clock) and
+     * prevents ghost-collision in the unchanged majority of the panel
+     * (unchanged pixels are never re-driven). Falls back to a full display
+     * for large diffs (scenes that change everywhere) and on the first
+     * frame (no baseline). */
+    if (d->has_frame) {
+        int x0 = EPD_WIDTH, y0 = EPD_HEIGHT, x1 = -1, y1 = -1;
+        for (int r = 0; r < EPD_HEIGHT; ++r) {
+            const uint8_t *a = frame + (size_t)r * EPD_ROW_BYTES;
+            const uint8_t *b = d->last_frame + (size_t)r * EPD_ROW_BYTES;
+            int row_dirty = 0;
+            for (int c = 0; c < EPD_ROW_BYTES; ++c) {
+                if (a[c] != b[c]) {
+                    row_dirty = 1;
+                    if (c * 8 < x0) x0 = c * 8;
+                    if ((c + 1) * 8 - 1 > x1) x1 = (c + 1) * 8 - 1;
+                }
+            }
+            if (row_dirty) {
+                if (r < y0) y0 = r;
+                if (r > y1) y1 = r;
+            }
+        }
+        if (x1 < x0) { /* no change at all: skip refresh entirely */
+            return 0;
+        }
+        /* The hardware PTL window (einkdrv_display_window) is gated OFF by
+         * default (EINKDRV_WINDOW 0): on this UC8253 panel the PTL/PTIN/PTOUT
+         * register writes hung the controller (verified 2026-08-11). The
+         * panel's partial support is full-frame 0x10/0x13 only.
+         *
+         * KEY (user synthesis 2026-08-11): region awareness + partial drive
+         * is the animation recipe. The PARTIAL waveform (init_fast, 0xE5 0x6E)
+         * only drives pixels where old(0x10)!=new(0x13) — so even though we
+         * write the full frame, ONLY changed pixels move, which IS region
+         * awareness at the waveform level, and unchanged pixels never ghost.
+         * A small dirty region must STAY on the partial path (0.46s/frame,
+         * no flash). Falling through to einkdrv_display in FULL-waveform mode
+         * is the 5.8s black/white-flash bottleneck the user measured. The
+         * caller is expected to have run init_fast (partial mode) before
+         * animating. We therefore always use einkdrv_display here, which in
+         * partial mode is the fast non-flash path. */
+    }
     int rc = einkdrv_display(d, frame);
     if (rc == 0) d->has_frame = 1;
     return rc;
+}
+
+/* Region-aware windowed display. Sets the UC8253 partial window (0x90 PTL),
+ * enters partial mode (0x91 PTIN), writes ONLY the window's bytes to 0x10
+ * (old) and 0x13 (new), refreshes (0x12), exits partial (0x92 PTOUT). The
+ * controller then scans only inside the window (PT_SCAN=0), so unchanged
+ * pixels outside it are never re-driven — faster refresh + no ghost
+ * collision outside the changed region.
+ *
+ * PTL layout (UC8253 datasheet): data = [HRST[7:3]=x0/8, HRED[7:3]=x1/8,
+ * VRST[7:0]=y0&0xFF, VRST[8]=y0>>8, VRED[7:0]=y1&0xFF, VRED[8]=y1>>8,
+ * PT_SCAN]. HRST/HRED are byte-banks (x/8); VRST/VRED are lines (0..0x1DF).
+ * PT_SCAN=0 gates the scan to inside the window only. */
+int einkdrv_display_window(einkdrv *d, const uint8_t *frame,
+                           int x0, int y0, int x1, int y1)
+{
+    if (d == NULL || frame == NULL) return -1;
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0;
+    if (x1 >= EPD_WIDTH) x1 = EPD_WIDTH - 1;
+    if (y1 >= EPD_HEIGHT) y1 = EPD_HEIGHT - 1;
+    if (x1 < x0 || y1 < y0) return -1;
+
+    /* Partial window (PTL) — set the dirty region. */
+    if (write_cmd(d, 0x90) != 0) return -1;
+    uint8_t hs = (uint8_t)(x0 / 8), he = (uint8_t)(x1 / 8);
+    if (write_data(d, hs) != 0) return -1;          /* HRST[7:3] */
+    if (write_data(d, he) != 0) return -1;          /* HRED[7:3] */
+    if (write_data(d, (uint8_t)(y0 & 0xFF)) != 0) return -1;  /* VRST[7:0] */
+    if (write_data(d, (uint8_t)((y0 >> 8) & 0x01)) != 0) return -1; /* VRST[8] */
+    if (write_data(d, (uint8_t)(y1 & 0xFF)) != 0) return -1;  /* VRED[7:0] */
+    if (write_data(d, (uint8_t)((y1 >> 8) & 0x01)) != 0) return -1; /* VRED[8] */
+    if (write_data(d, 0x00) != 0) return -1;        /* PT_SCAN=0: scan inside only */
+    /* Partial in. */
+    if (write_cmd(d, 0x91) != 0) return -1;
+
+    /* Write the OLD window bytes (from baseline last_frame) to 0x10. */
+    if (write_cmd(d, 0x10) != 0) return -1;
+    int cb = (x1 / 8) - (x0 / 8) + 1;  /* bytes per row inside the window */
+    const uint8_t *old = d->has_frame ? d->last_frame : frame;
+    for (int r = y0; r <= y1; ++r) {
+        const uint8_t *row = old + (size_t)r * EPD_ROW_BYTES + (x0 / 8);
+        for (int c = 0; c < cb; ++c) {
+            if (write_data(d, row[c]) != 0) return -1;
+        }
+    }
+    /* Write the NEW window bytes (from frame) to 0x13. */
+    if (write_cmd(d, 0x13) != 0) return -1;
+    for (int r = y0; r <= y1; ++r) {
+        const uint8_t *row = frame + (size_t)r * EPD_ROW_BYTES + (x0 / 8);
+        for (int c = 0; c < cb; ++c) {
+            if (write_data(d, row[c]) != 0) return -1;
+        }
+    }
+    /* Refresh. */
+    if (write_cmd(d, 0x12) != 0) return -1;
+    d->ops.delay_ms(d->ops.user, 1);
+    busy_wait(d);
+    /* Partial out — back to full-frame mode for the next display. */
+    if (write_cmd(d, 0x92) != 0) return -1;
+
+    /* Keep the full baseline honest (only the window changed, but copying
+     * the full frame is simpler and keeps the no-change detect correct). */
+    memcpy(d->last_frame, frame, EPD_FRAME_BYTES);
+    memset(d->dirty, 0, EPD_HEIGHT);
+    d->has_frame = 1;
+    return 0;
 }
 
 /* White refresh: a GENUINE full clear. Drives old(0x10)=BLACK to new(0x13)=

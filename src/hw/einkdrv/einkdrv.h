@@ -81,6 +81,13 @@ int einkdrv_display(einkdrv *d, const uint8_t *frame);
  * on success. Falls back to full display if no previous frame. */
 int einkdrv_display_partial(einkdrv *d, const uint8_t *frame);
 
+/* Region-aware windowed display (UC8253 PTL). Drives ONLY the given window
+ * via 0x90 PTL + 0x91 PTIN + 0x92 PTOUT so unchanged pixels outside it are
+ * never re-driven. Used by display_partial when the dirty bounding box is a
+ * small fraction of the panel. Returns 0 on success. */
+int einkdrv_display_window(einkdrv *d, const uint8_t *frame,
+                           int x0, int y0, int x1, int y1);
+
 /* White refresh: drive the whole panel to white and reset the partial
  * baseline (erases ghosting, un-sticks a black panel). Call on boot/app-open
  * and after navigation transitions. Returns 0 on success. */

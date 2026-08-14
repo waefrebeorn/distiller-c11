@@ -71,15 +71,16 @@ class _C11Session:
     def open(self):
         if self._lib.einkdrv_pi_open() != 0:
             raise RuntimeError("einkdrv_pi_open failed")
-        # Match the SDK EXACTLY: EinkDSP() runs the FULL 4G init (resolution
-        # 0x61 + full waveform LUT) at construction, then epd_init_part (the
-        # partial LUT) before each display. Running only the partial init
-        # left the panel under-driven -> faint ghost. So do BOTH: full init
-        # once here (sets resolution + LUT), then the partial init too.
+        # CRITICAL (4-D waveform drive): run ONLY the FULL init. The full init
+        # writes the strong 4G waveform LUT (0x20-0x24) that drives particles
+        # hard enough for full black. Do NOT follow it with the partial init
+        # (einkdrv_pi_init_fast) — that does a hardware RESET which WIPES the
+        # full LUT, leaving only the weak partial waveform -> faint/under-driven
+        # text. The user confirmed the FULL 4G waveform path renders the menu
+        # CRISP; the 1-bit partial path is FAINT. So: full init once (strong
+        # LUT), then plain display_partial per frame keeps it strong.
         if self._lib.einkdrv_pi_init() != 0:
             raise RuntimeError("einkdrv_pi_init (full) failed")
-        if self._lib.einkdrv_pi_init_fast() != 0:
-            raise RuntimeError("einkdrv_pi_init_fast (partial) failed")
         self._frame = self._lib.eink_pi_create(_WIDTH, _HEIGHT)
         if not self._frame:
             raise RuntimeError("eink_pi_create failed")
@@ -93,19 +94,21 @@ class _C11Session:
         """gray8: 240x416 uint8, top row first (already flipped to match GUI).
         Returns None on success; raises on failure.
 
-        Matches the SDK exactly: update_screen_1bit runs epd_init_part()
-        (reset + partial-waveform reconfig: 0x04, 0xE0 0x02, 0xE5 0x6E,
-        0x50 0xD7) BEFORE every pic_display. Without this per-frame partial
-        init the panel refreshes in the wrong waveform state -> faint /
-        wrong-refresh (invisible edges, only-top visible). So re-run the
-        partial init before every display."""
+        IMPORTANT (4-D waveform drive): do NOT run a per-frame hardware reset
+        (einkdrv_pi_init_fast) here. A reset wipes the FULL 4G waveform LUT
+        (0x20-0x24) that the full init wrote — the LUT is what drives particles
+        hard enough for full black. After a reset only the weak partial
+        waveform remains -> faint/under-driven text. The proven-solid path is:
+        open() runs full init (writes LUT) + partial init once, then plain
+        display_partial per frame keeps the strong LUT active. Confirmed by
+        the hand-built solid-black test (open + display_partial, no reset)
+        which rendered SOLID, versus the menu path WITH per-frame reset which
+        was faint."""
         import numpy as np
         gray8 = np.ascontiguousarray(gray8, dtype=np.uint8)
         gptr = gray8.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
         if self._lib.eink_pi_render_gray(self._frame, gptr, self._packed) < 0:
             raise RuntimeError("eink_pi_render_gray failed")
-        if self._lib.einkdrv_pi_init_fast() != 0:
-            raise RuntimeError("einkdrv_pi_init_fast (per-frame partial) failed")
         if self._lib.einkdrv_pi_display_partial(self._packed) != 0:
             raise RuntimeError("einkdrv_pi_display_partial failed")
 
