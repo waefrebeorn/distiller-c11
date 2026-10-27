@@ -48,37 +48,54 @@ int main(void)
     einkdrv *d = einkdrv_create(&ops);
     CHECK(d != NULL, "create");
 
-    /* init: reset delays (100+20+20) then 0x04 power on,
-     * busy wait, 0x50 0x97 VCOM */
+    /* init: reset delays (100+20+20) then the full 4G init matching the
+     * SDK epd_w21_init_4g exactly: panel setting 0x00, power 0x01, booster
+     * 0x06, PLL 0x30, CDI 0x50 0x57, TCON 0x60, resolution 0x61, VCOM_DC
+     * 0x82, power-saving 0xE3, full waveform LUT 0x20..0x24, then 0x04
+     * power on. */
     seq_len = 0;
     delay_ms_total = 0;
     CHECK(einkdrv_init(d) == 0, "init ok");
     CHECK(delay_ms_total == 140, "init reset delays 100+20+20");
-    /* sequence should start with 0x04 (power on) */
-    CHECK(seq_len >= 3 && seq[0] == 0x04, "init: 0x04 power on first");
-    /* find 0x50 then 0x97 after it */
-    int found50 = -1, found97 = -1;
+    /* sequence should start with 0x00 (panel setting) */
+    CHECK(seq_len >= 3 && seq[0] == 0x00, "init: 0x00 panel setting first");
+    /* find the key init commands in order */
+    int found00 = -1, found01 = -1, found06 = -1, found30 = -1,
+        found50 = -1, found61 = -1, found20 = -1, found04 = -1;
     for (int i = 0; i < seq_len; i++) {
+        if (seq[i] == 0x00 && found00 < 0) found00 = i;
+        if (seq[i] == 0x01 && found01 < 0) found01 = i;
+        if (seq[i] == 0x06 && found06 < 0) found06 = i;
+        if (seq[i] == 0x30 && found30 < 0) found30 = i;
         if (seq[i] == 0x50 && found50 < 0) found50 = i;
-        if (found50 >= 0 && i > found50 && seq[i] == 0x97 && found97 < 0) found97 = i;
+        if (seq[i] == 0x61 && found61 < 0) found61 = i;
+        if (seq[i] == 0x20 && found20 < 0) found20 = i;
+        if (seq[i] == 0x04 && found04 < 0) found04 = i;
     }
-    CHECK(found50 >= 0, "init sends 0x50 (VCOM interval)");
-    CHECK(found97 > found50, "init sends 0x97 data after 0x50");
+    CHECK(found00 >= 0, "init sends 0x00 (panel setting)");
+    CHECK(found01 > found00, "init sends 0x01 (power) after 0x00");
+    CHECK(found06 > found01, "init sends 0x06 (booster) after 0x01");
+    CHECK(found30 > found06, "init sends 0x30 (PLL) after 0x06");
+    CHECK(found50 > found30, "init sends 0x50 (CDI) after 0x30");
+    CHECK(found61 > found50, "init sends 0x61 (resolution) after 0x50");
+    CHECK(found20 > found61, "init sends 0x20 (waveform LUT) after 0x61");
+    CHECK(found04 > found20, "init sends 0x04 (power on) last");
 
-    /* display: 0x10 + 12480 image bytes + 0x13 + 12480 zeros +
-     * 0x12 refresh + 1ms delay, then busy wait.
-     * Layout: seq[0]=0x10 cmd, seq[1..12480]=image (12480 bytes),
-     * seq[12481]=0x13, seq[12482..24961]=zeros, seq[24962]=0x12 */
+    /* display: 0x10 + 12480 baseline bytes + 0x13 + 12480 frame bytes +
+     * 0x12 refresh + 1ms delay, then busy wait. The driver writes the OLD
+     * baseline (last_frame) to 0x10 and the NEW frame to 0x13 — matching
+     * the SDK pic_display. After init, last_frame is all-zero (black), so
+     * 0x10=0x00 baseline, 0x13=frame data. */
     static uint8_t frame[EPD_FRAME_BYTES];
     for (int i = 0; i < EPD_FRAME_BYTES; i++) frame[i] = (uint8_t)(i & 0xFF);
     seq_len = 0;
     delay_ms_total = 0;
     CHECK(einkdrv_display(d, frame) == 0, "display ok");
-    CHECK(seq[0] == 0x10, "display: 0x10 write old first");
-    /* image bytes follow */
-    CHECK(seq[1] == (uint8_t)(0 & 0xFF), "display: image byte 0");
-    CHECK(seq[EPD_FRAME_BYTES + 1] == 0x13, "display: 0x13 write new after image");
-    CHECK(seq[EPD_FRAME_BYTES + 2] == 0x00, "display: zeros for new");
+    CHECK(seq[0] == 0x10, "display: 0x10 write old (baseline) first");
+    /* baseline bytes (all zero after init) */
+    CHECK(seq[1] == 0x00, "display: baseline byte 0 = 0x00 (black)");
+    CHECK(seq[EPD_FRAME_BYTES + 1] == 0x13, "display: 0x13 write new after baseline");
+    CHECK(seq[EPD_FRAME_BYTES + 2] == (uint8_t)(0 & 0xFF), "display: frame byte 0");
     CHECK(seq[EPD_FRAME_BYTES * 2 + 2] == 0x12, "display: 0x12 refresh");
     CHECK(seq_len == EPD_FRAME_BYTES * 2 + 3, "display: exact byte count");
     CHECK(delay_ms_total >= 1, "display: 1ms refresh delay");
