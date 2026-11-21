@@ -24,7 +24,7 @@ dependencies.
 ```
 src/
   dither/    bayer8 + floyd-steinberg + threshold dithering
-  pack/      1-bit LSB-first e-ink packing (v2 layout)
+  pack/      MSB-first 1-bit e-ink packing (row-padded; matches einkdrv)
   image/     grayscale (BT.601) + resize + crop + rotate
   compose/   5x7 bitmap-font text rendering on a canvas
   eink/      full pipeline: image -> dither -> pack
