@@ -40,6 +40,10 @@ struct menu_state {
     long last_action_ms;
 };
 
+/* Put the menu back on the glass after an app owned the panel. Caller holds the
+ * session lock; the panel must already be open. Logs and falls back to a boot. */
+int menu_repaint_after_launch(menu_state *m);
+
 static inline long menu_now_ms(void)
 {
     struct timespec ts;

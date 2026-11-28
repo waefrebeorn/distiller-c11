@@ -90,15 +90,13 @@ int menu_launch_selected(menu_state *m)
     m->last_action_ms = menu_now_ms();
     const int rc = menu_launch(cmd, m->apps_dir, m->launch_timeout_ms);
 
-    /* Take it back and put our content on the glass again. No white slate: the
-     * frame we repaint covers the whole panel, and a 4G boot here costs ~6 s on
-     * every app exit. */
-    if (einkdrv_pi_open() == 0) {
+    /* Take it back and put our content on the glass again. */
+    if (einkdrv_pi_open() != 0) {
+        fprintf(stderr, "launch: panel reopen failed, menu not repainted\n");
+    } else {
         m->panel_open = 1;
-        if (einkdrv_pi_init_fast() == 0 && m->have_frame) {
-            if (einkdrv_pi_display(m->frame) == 0) {
-                m->quality_due = 1;
-            }
+        if (menu_repaint_after_launch(m) != 0) {
+            fprintf(stderr, "launch: repaint failed, panel is not ours\n");
         }
     }
     m->last_action_ms = menu_now_ms();

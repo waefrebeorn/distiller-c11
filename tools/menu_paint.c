@@ -1,11 +1,12 @@
-/* menu_paint.c — putting a frame on the glass: the two panel moves.
+/* menu_paint.c — putting a frame on the glass: the panel moves the menu makes.
  *
- * Kept apart from menu_state.c because these are the only two functions in the
- * menu that drive the panel, and they are the two with a cost the rest of the
- * code must respect:
+ * Kept apart from menu_state.c because these are the only functions in the menu
+ * that drive the panel, and they are the ones with a cost the rest of the code
+ * must respect:
  *
- *   menu_apply()    render + partial refresh   ~610 ms   interaction
- *   menu_quality()  4G redraw of the cached frame ~6.1 s  idle only
+ *   menu_apply()                render + partial refresh       ~610 ms interaction
+ *   menu_quality()              4G redraw of the cached frame   ~6.1 s idle only
+ *   menu_repaint_after_launch()  slate + partial after an app   ~6.5 s app exit
  *
  * The frame is cached in the session, so a quality redraw sends exactly what is
  * already on the glass instead of re-rendering something subtly different (the
@@ -16,6 +17,7 @@
 
 #include <pthread.h>
 #include <stddef.h>
+#include <stdio.h>
 
 #include "hw/einkdrv/einkdrv_pi.h"
 
@@ -76,4 +78,39 @@ int menu_quality(menu_state *m)
     }
     pthread_mutex_unlock(&m->lock);
     return rc;
+}
+
+/* Repaint after an app owned the panel. Caller holds the session lock.
+ *
+ * Slate first, then paint. A "fast" repaint looks right in code and is wrong on
+ * the glass: the new session assumes a black baseline while the panel still
+ * holds whatever the app left, so a partial drive only nudges each pixel and the
+ * app's image stays visible under the menu — measured on this panel as a menu
+ * legible over a ghosted photo. boot() gives a real white slate on the 4G
+ * waveform and switches back to partial, which is the only order that clears an
+ * unknown page. It costs ~6 s, once per app exit, and a clean menu after a
+ * hand-over is worth more than that second.
+ */
+int menu_repaint_after_launch(menu_state *m)
+{
+    if (m == NULL) {
+        return -1;
+    }
+    if (!m->have_frame && render_locked(m) != 0) {
+        return -1;
+    }
+    if (einkdrv_pi_boot() != 0) {
+        fprintf(stderr, "repaint: boot failed, menu not guaranteed\n");
+        return -1;
+    }
+    /* display(), not display_partial(): the full write drives every row; the
+     * partial path only nudges changed pixels and after a hand-over it leaves a
+     * dark, half-driven page (measured — the menu came back inverted). Same
+     * lesson as the gallery's first paint. */
+    if (einkdrv_pi_display(m->frame) != 0) {
+        fprintf(stderr, "repaint: display after boot failed\n");
+        return -1;
+    }
+    m->quality_due = 1;
+    return 0;
 }
