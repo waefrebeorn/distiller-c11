@@ -10,15 +10,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* Pixel format tags as the capture loop understands them. */
-#define CAMFMT_RGB32 0
-#define CAMFMT_NV12 1
-#define CAMFMT_UNKNOWN 2
-
-typedef struct {
-    IMFSourceReader *reader;
-} cam_dev;
-
 void *camfeed_open_device(void)
 {
     IMFActivate *chosen = camfeed_pick_device();
@@ -67,42 +58,6 @@ void camfeed_close_device(void *handle)
         IMFSourceReader_Release(dev->reader);
     }
     free(dev);
-}
-
-/* Stream facts for the current media type: size, pixel format tag, stride. */
-int camfeed_stream_info(void *handle, unsigned *w, unsigned *h, int *fmt, int *stride)
-{
-    cam_dev *dev = (cam_dev *)handle;
-    if (dev == NULL || dev->reader == NULL) {
-        return -1;
-    }
-    IMFMediaType *cur = NULL;
-    if (FAILED(IMFSourceReader_GetCurrentMediaType(
-            dev->reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM, &cur))) {
-        return -1;
-    }
-    UINT64 fs = 0;
-    if (SUCCEEDED(IMFAttributes_GetUINT64((IMFAttributes *)cur, &MF_MT_FRAME_SIZE, &fs))) {
-        *w = (UINT32)(fs >> 32);
-        *h = (UINT32)(fs & 0xFFFFFFFFu);
-    }
-    GUID sub = {0};
-    IMFAttributes_GetGUID((IMFAttributes *)cur, &MF_MT_SUBTYPE, &sub);
-    if (IsEqualGUID(&sub, &MFVideoFormat_NV12)) {
-        *fmt = CAMFMT_NV12;
-    } else if (IsEqualGUID(&sub, &MFVideoFormat_RGB32) ||
-               IsEqualGUID(&sub, &MFVideoFormat_ARGB32)) {
-        *fmt = CAMFMT_RGB32;
-    } else {
-        *fmt = CAMFMT_UNKNOWN;
-    }
-    INT32 st = 0;
-    if (SUCCEEDED(IMFAttributes_GetUINT32((IMFAttributes *)cur, &MF_MT_DEFAULT_STRIDE,
-                                          (UINT32 *)&st))) {
-        *stride = (int)st;
-    }
-    IMFMediaType_Release(cur);
-    return 0;
 }
 
 /* Grab one frame, converted to top-down BGRX32.

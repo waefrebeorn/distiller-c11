@@ -1,38 +1,33 @@
-/* badapple.c — C11 e-ink animation benchmark over the packed Bad Apple frames.
+/* badapple.c — play packed 1-bpp frames on the panel and report fps.
  *
- * The frames in /home/distiller/badapple_frames are f*.bin, 12480 bytes each:
- * already packed 1-bit MSB-first, which is exactly EPD_FRAME_BYTES. So the
- * player is a loop, a read, and a drive — no decoder, no Python, no PIL.
+ * No Python, no image decoding: the frames are already packed the way the
+ * controller wants them, so this only times einkdrv_pi_display_partial(). The
+ * frame source (scan, sort, load) is badapple_frames.c.
  *
- * This is the frame-rate benchmark: same frames, same panel, two policies.
- *   --rearm 0   fastest (~430 ms/frame): one-pass partial, leaves residue
- *   --rearm 1   clean (~610 ms/frame): re-arm the partial waveform per frame
+ * usage: badapple [dir] [--loops N] [--max N] [--rearm 0|1] [--pll 0xNN]
+ *   dir default /home/distiller/badapple_frames
+ *   --rearm/--pll leave the driver default unless given (measure the lever, do
+ *   not silently change it)
  *
- * usage: badapple [dir] [--rearm 0|1] [--pll N] [--loops N] [--max N]
+ * exit: 0 ok, 1 no frames, 2 panel error
  */
+
 #define _POSIX_C_SOURCE 200809L
 
-#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
+#include "badapple_frames.h"
 #include "hw/einkdrv/einkdrv.h"
 #include "hw/einkdrv/einkdrv_pi.h"
-
-#define MAX_FRAMES 4096
 
 static long now_ms(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
-}
-
-static int cmp_str(const void *a, const void *b)
-{
-    return strcmp(*(const char *const *)a, *(const char *const *)b);
 }
 
 int main(int argc, char **argv)
@@ -57,66 +52,14 @@ int main(int argc, char **argv)
         }
     }
 
-    DIR *d = opendir(dir);
-    if (d == NULL) {
-        fprintf(stderr, "cannot open %s\n", dir);
+    badapple_set set;
+    if (badapple_load(dir, max_frames, EPD_FRAME_BYTES, &set) != 0) {
         return 1;
     }
-    char *names[MAX_FRAMES];
-    size_t n = 0;
-    struct dirent *de;
-    while ((de = readdir(d)) != NULL && n < MAX_FRAMES) {
-        size_t len = strlen(de->d_name);
-        if (len > 4 && strcmp(de->d_name + len - 4, ".bin") == 0) {
-            char path[512];
-            snprintf(path, sizeof(path), "%s/%s", dir, de->d_name);
-            names[n] = strdup(path);
-            if (names[n] != NULL) {
-                n++;
-            }
-        }
-    }
-    closedir(d);
-    if (n == 0) {
-        fprintf(stderr, "no .bin frames in %s\n", dir);
-        return 1;
-    }
-    qsort(names, n, sizeof(names[0]), cmp_str);
-    if (max_frames > 0 && (size_t)max_frames < n) {
-        n = (size_t)max_frames;
-    }
-
-    /* Load once: the whole point is to time the panel, not the filesystem. */
-    uint8_t *frames = malloc(n * EPD_FRAME_BYTES);
-    if (frames == NULL) {
-        fprintf(stderr, "alloc failed for %zu frames\n", n);
-        return 1;
-    }
-    size_t loaded = 0;
-    for (size_t i = 0; i < n; i++) {
-        FILE *f = fopen(names[i], "rb");
-        if (f == NULL) {
-            continue;
-        }
-        size_t rd = fread(frames + loaded * EPD_FRAME_BYTES, 1, EPD_FRAME_BYTES, f);
-        fclose(f);
-        if (rd == EPD_FRAME_BYTES) {
-            loaded++;
-        } else {
-            fprintf(stderr, "short frame %s (%zu bytes)\n", names[i], rd);
-        }
-        free(names[i]);
-    }
-    if (loaded == 0) {
-        fprintf(stderr, "no valid frames loaded\n");
-        free(frames);
-        return 1;
-    }
-    fprintf(stderr, "loaded %zu frames from %s\n", loaded, dir);
 
     if (einkdrv_pi_open() != 0) {
         fprintf(stderr, "panel open failed\n");
-        free(frames);
+        badapple_set_free(&set);
         return 2;
     }
     if (rearm >= 0) {
@@ -127,7 +70,7 @@ int main(int argc, char **argv)
     if (einkdrv_pi_boot() != 0) {
         fprintf(stderr, "panel boot failed\n");
         einkdrv_pi_close();
-        free(frames);
+        badapple_set_free(&set);
         return 2;
     }
     if (pll >= 0) {
@@ -135,13 +78,13 @@ int main(int argc, char **argv)
     }
 
     long shown = 0;
-    long t_start = now_ms();
+    const long t_start = now_ms();
     long worst = 0, best = 1L << 30;
     long sum = 0;
     for (long l = 0; l < loops; l++) {
-        for (size_t i = 0; i < loaded; i++) {
+        for (size_t i = 0; i < set.count; i++) {
             const long t0 = now_ms();
-            int rc = einkdrv_pi_display_partial(frames + i * EPD_FRAME_BYTES);
+            const int rc = einkdrv_pi_display_partial(set.data + i * set.frame_bytes);
             const long dt = now_ms() - t0;
             if (rc != 0) {
                 fprintf(stderr, "display failed at frame %zu\n", i);
@@ -170,6 +113,6 @@ int main(int argc, char **argv)
            shown ? sum / shown : 0L, best, worst);
 
     einkdrv_pi_close();
-    free(frames);
+    badapple_set_free(&set);
     return 0;
 }

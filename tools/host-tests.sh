@@ -59,17 +59,13 @@ done
 [ -f tests/test_gallery.c ] && run_opt test_gallery tests/test_gallery.c src/apps/gallery/gallery_options.c src/apps/gallery/gallery_scan.c src/apps/gallery/gallery_view.c src/apps/gallery/png_chunk.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c
 [ -f tests/test_png.c ] && run_opt test_png tests/test_png.c src/apps/gallery/png_chunk.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c
 [ -f tests/test_neon_dot.c ] && run_opt test_neon_dot tests/test_neon_dot.c src/neon/neon_dot.c src/neon/neon_dot_q4k_q8k.c
-# the driver's wire stream must not change across refactors of its TUs
-if ! $CC $BASE -static -o "$OUT/drv_stream.exe" tools/drv_stream.c      src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c      src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_setup.c      src/hw/einkdrv/einkdrv_display.c src/hw/einkdrv/einkdrv_window.c      src/hw/einkdrv/einkdrv_refresh.c 2>"$OUT/drv_stream.build"; then
-  printf '%-16s SKIP  %s
-' drv_stream "$(grep -m1 -i 'error' "$OUT/drv_stream.build")"
+# the driver wire stream must not change across refactors of its TUs
+if ! $CC $BASE -static -o "$OUT/drv_stream.exe" tools/drv_stream.c tools/drv_stream_rec.c src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_setup.c src/hw/einkdrv/einkdrv_display.c src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c 2>"$OUT/drv_stream.build"; then
+  printf '%-16s SKIP  %s\n' drv_stream "$(grep -m1 -i 'error' "$OUT/drv_stream.build")"
 elif ./"$OUT/drv_stream.exe" 0xa45ed1b5a2530c3c >"$OUT/drv_stream.log" 2>&1; then
-  printf '%-16s PASS  %s
-' drv_stream "$(tail -1 "$OUT/drv_stream.log")"
+  printf '%-16s PASS  %s\n' drv_stream "$(tail -1 "$OUT/drv_stream.log")"
 else
-  printf '%-16s FAIL  %s
-' drv_stream "$(tail -2 "$OUT/drv_stream.log" | tr '
-' ' ')"
+  printf '%-16s FAIL  %s\n' drv_stream "$(tail -2 "$OUT/drv_stream.log" | tr '\n' ' ')"
 fi
 
 [ -f tests/test_sam.c ] && run_opt test_sam tests/test_sam.c src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c

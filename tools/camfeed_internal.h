@@ -4,7 +4,8 @@
 /* camfeed_internal.h — private to the Media Foundation bring-up TUs.
  *
  * File map:
- *   camfeed_device.c   the opaque handle: open, close, stream facts, grab
+ *   camfeed_device.c   the opaque handle: open, close, grab
+ *   camfeed_info.c     stream facts (size, pixel format tag, stride)
  *   camfeed_select.c   which physical device we attach to
  *   camfeed_format.c   which pixel format we ask it for
  *
@@ -19,6 +20,17 @@
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
+
+
+/* Pixel format tags as the capture loop understands them. */
+#define CAMFMT_RGB32 0
+#define CAMFMT_NV12 1
+#define CAMFMT_UNKNOWN 2
+
+/* The handle the capture loop holds as void*: one source reader, nothing else. */
+typedef struct {
+    IMFSourceReader *reader;
+} cam_dev;
 
 /* Pick a device by friendly-name substring (g_device), else the first one that
  * enumerates. Returns an AddRef'd activate object the caller must Release, or

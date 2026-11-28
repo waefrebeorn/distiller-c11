@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 mkdir -p build-native
 gcc -std=c11 -O2 -Isrc -Itools -o build-native/camfeed.exe \
     tools/camfeed.c tools/camfeed_capture.c tools/camfeed_view.c \
-    tools/camfeed_pix.c tools/camfeed_device.c tools/camfeed_select.c \
+    tools/camfeed_pix.c tools/camfeed_device.c tools/camfeed_info.c tools/camfeed_select.c \
     tools/camfeed_format.c \
     -lmfuuid -lmfplat -lmfreadwrite -lmf -lole32 -luuid -lgdi32 -luser32
 echo "built: build-native/camfeed.exe"
