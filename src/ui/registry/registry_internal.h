@@ -36,4 +36,7 @@ char *jstring(jp *j);          /* malloc'd string body; NULL on error */
 void jvalue(jp *j);            /* skip any JSON value whole (scalar/object/array) */
 int reg_add(registry *r, registry_app **out);
 
+/* One app object, cursor already on '{' (registry_app.c). 0 on success. */
+int reg_load_app(jp *j, registry *r);
+
 #endif /* REGISTRY_INTERNAL_H */

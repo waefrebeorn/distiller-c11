@@ -12,7 +12,7 @@ CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_status.c src/
       src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c
       src/dither/dither.c src/pack/pack.c src/image/image.c
       src/eink/eink.c src/eink/eink_pi.c
-      src/ui/registry/registry_load.c src/ui/registry/registry_json.c src/ui/registry/registry_query.c
+      src/ui/registry/registry_load.c src/ui/registry/registry_app.c src/ui/registry/registry_json.c src/ui/registry/registry_query.c
       src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c
       src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_display.c
       src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c

@@ -34,7 +34,7 @@ add_library(distiller_c11 STATIC
   src/eink/eink_pi.c
   src/hw/audio/audio.c
   src/ui/registry/registry_json.c
-  src/ui/registry/registry_load.c
+  src/ui/registry/registry_load.c src/ui/registry/registry_app.c
   src/ui/registry/registry_query.c
   src/ui/gui/gui_core.c
   src/ui/gui/gui_render.c src/ui/gui/gui_status.c
