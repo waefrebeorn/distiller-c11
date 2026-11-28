@@ -17,20 +17,32 @@ add_library(distiller_c11 STATIC
   src/dither/dither.c
   src/pack/pack.c
   src/image/image.c
-  src/compose/compose.c
+  src/compose/compose_core.c
+  src/compose/compose_text.c
+  src/compose/compose_draw.c
   src/eink/eink.c
   src/hw/sam/sam.c
-  src/hw/einkdrv/einkdrv.c
-  src/hw/einkdrv/einkdrv_pi.c
+  src/hw/einkdrv/einkdrv_core.c
+  src/hw/einkdrv/einkdrv_waveform.c
+  src/hw/einkdrv/einkdrv_init.c
+  src/hw/einkdrv/einkdrv_display.c
+  src/hw/einkdrv/einkdrv_pi_api.c
+  src/hw/einkdrv/einkdrv_pi_gpio.c
+  src/eink/eink_pi.c
   src/hw/audio/audio.c
-  src/ui/registry/registry.c
-  src/ui/gui/gui.c
+  src/ui/registry/registry_json.c
+  src/ui/registry/registry_load.c
+  src/ui/registry/registry_query.c
+  src/ui/gui/gui_core.c
+  src/ui/gui/gui_render.c
   src/ai/ai.c
 )
 target_include_directories(distiller_c11 PUBLIC src)
 
 # --- shared lib for the running app (ctypes binding) ---
-add_library(eink_c11 SHARED src/hw/einkdrv/einkdrv_pi.c src/hw/einkdrv/einkdrv.c src/eink/eink.c
+add_library(eink_c11 SHARED src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c src/eink/eink_pi.c
+  src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_draw.c src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c
+  src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_display.c src/eink/eink.c
   src/dither/dither.c src/pack/pack.c src/image/image.c)
 target_include_directories(eink_c11 PUBLIC src)
 set_target_properties(eink_c11 PROPERTIES OUTPUT_NAME eink_c11)

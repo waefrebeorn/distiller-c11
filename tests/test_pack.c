@@ -31,29 +31,29 @@ int main(void)
     frame[0] = 255;
     long n = pack_bits(ctx, frame, out);
     CHECK(n == 6, "returns 6");
-    CHECK(out[0] == 0x01, "LSB = leftmost pixel");
+    CHECK(out[0] == 0x80, "MSB = leftmost pixel");
     CHECK(out[1] == 0x00, "row0 byte1 empty");
 
-    /* second pixel (x=1) -> bit 1 */
+    /* second pixel (x=1) -> bit 6 */
     memset(frame, 0, sizeof(frame));
     memset(out, 0, sizeof(out));
     frame[1] = 255;
     pack_bits(ctx, frame, out);
-    CHECK(out[0] == 0x02, "x=1 -> bit1");
+    CHECK(out[0] == 0x40, "x=1 -> bit6");
 
-    /* pixel x=8 -> second byte bit 0 */
+    /* pixel x=8 -> second byte bit 7 */
     memset(frame, 0, sizeof(frame));
     memset(out, 0, sizeof(out));
     frame[8] = 255;
     pack_bits(ctx, frame, out);
-    CHECK(out[1] == 0x01, "x=8 -> byte1 bit0");
+    CHECK(out[1] == 0x80, "x=8 -> byte1 bit7");
 
-    /* row 2 pixel 0 -> out[4] bit 0 */
+    /* row 2 pixel 0 -> out[4] bit 7 */
     memset(frame, 0, sizeof(frame));
     memset(out, 0, sizeof(out));
     frame[20] = 255;
     pack_bits(ctx, frame, out);
-    CHECK(out[4] == 0x01, "row2 x0 -> byte4 bit0");
+    CHECK(out[4] == 0x80, "row2 x0 -> byte4 bit7");
 
     /* NULL checks */
     CHECK(pack_bits(NULL, frame, out) == -1, "null ctx");

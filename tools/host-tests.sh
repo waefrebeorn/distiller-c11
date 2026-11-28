@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Host-portable test sweep for distiller-c11 (mingw / MSYS and aarch64).
+# The portable core is always linked; device-only modules (POSIX spidev/
+# gpiochip/sysfs, aarch64 NEON) are linked only when they build on this host,
+# so a non-portable suite reports SKIP instead of a misleading BUILDFAIL.
+set -u
+cd "$(dirname "$0")/.." || exit 1
+OUT=build-native
+mkdir -p "$OUT"
+
+CC=${CC:-gcc}
+BASE="-std=c11 -O2 -Wall -Wextra -Isrc -Isrc/neon"
+
+CORE="src/dither/dither.c src/pack/pack.c src/image/image.c src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_draw.c"
+CORE="$CORE src/eink/eink.c src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/registry/registry_json.c src/ui/registry/registry_load.c src/ui/registry/registry_query.c"
+CORE="$CORE src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_display.c src/ai/ai.c"
+
+run() {
+  local name=$1; shift
+  local src=$1; shift
+  local extra="${1:-}"
+  if $CC $BASE -static -o "$OUT/$name.exe" "$src" $CORE $extra 2>"$OUT/$name.build"; then
+    if ./"$OUT/$name.exe" >"$OUT/$name.log" 2>&1; then
+      printf '%-16s PASS  %s\n' "$name" "$(tail -1 "$OUT/$name.log")"
+    else
+      printf '%-16s FAIL  %s\n' "$name" "$(tail -3 "$OUT/$name.log" | tr '\n' ' ')"
+    fi
+  else
+    printf '%-16s BUILDFAIL  %s\n' "$name" "$(grep -m1 -i 'error' "$OUT/$name.build")"
+  fi
+}
+
+# run_opt NAME TEST_SRC DEP_SRC... -- SKIP when a dependency cannot compile here
+run_opt() {
+  local name=$1 src=$2
+  shift 2
+  local deps="$*" dep obj
+  for dep in $deps; do
+    case "$dep" in
+      *.c) obj="$OUT/$(basename "$dep" .c).o" ;;
+      *)   continue ;;
+    esac
+    if ! $CC $BASE -c -o "$obj" "$dep" 2>"$OUT/$(basename "$dep" .c).dep"; then
+      printf '%-16s SKIP  %s not portable here (%s)\n' "$name" "$dep" \
+        "$(grep -m1 -o 'fatal error: [^:]*' "$OUT/$(basename "$dep" .c).dep")"
+      return
+    fi
+  done
+  run "$name" "$src" "$deps"
+}
+
+for t in test_pack test_dither test_image test_compose test_eink test_gui \
+         test_registry test_einkdrv test_ai; do
+  if [ -f "tests/$t.c" ]; then run "$t" "tests/$t.c"; fi
+done
+
+[ -f tests/test_neon_dot.c ] && run_opt test_neon_dot tests/test_neon_dot.c src/neon/neon_dot.c src/neon/neon_dot_q4k_q8k.c
+[ -f tests/test_sam.c ] && run_opt test_sam tests/test_sam.c src/hw/sam/sam.c
+[ -f tests/test_audio.c ] && run_opt test_audio tests/test_audio.c src/hw/audio/audio.c
+
+exit 0

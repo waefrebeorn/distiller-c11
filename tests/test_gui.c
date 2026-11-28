@@ -47,6 +47,64 @@ int main(void)
     }
     CHECK(has_content, "menu pixels present");
 
+    /* Layout mirrored from gui.c for a 240x416 surface: margin 8, 2x header
+     * (14 px) + 6 px, 2 px rule, 6 px, rows start at y=34; pitch =
+     * (408-34)/count; box height = pitch - 6; 2 px rounded outline.
+     * Selected row = inverted band: black fill, white glyphs + icon. */
+    const size_t margin = 8, rows_top = 34, rows_bottom = 408, gap = 6;
+    const size_t n = 3;
+    const size_t pitch = (rows_bottom - rows_top) / n;
+    const size_t box_h = pitch - gap;
+
+    /* selected row (index 0) interior: mostly black, with white glyph pixels */
+    size_t band_black = 0, band_white = 0;
+    for (size_t row = rows_top + 8; row < rows_top + box_h - 8; row++) {
+        for (size_t col = margin + 6; col < 240 - margin - 6; col++) {
+            int bit = (packed[row * 30 + col / 8] >> (7 - (col % 8))) & 1;
+            if (bit) {
+                band_white++;
+            } else {
+                band_black++;
+            }
+        }
+    }
+    CHECK(band_black > band_white * 4, "selected band is mostly black");
+    CHECK(band_white > 100, "selected band keeps visible glyphs");
+
+    /* a non-selected row must NOT be inverted: its interior is paper, only
+     * the 2 px outline and the label/icon glyphs put ink down */
+    size_t plain_black = 0, plain_total = 0;
+    const size_t r1 = rows_top + pitch;
+    for (size_t row = r1 + 8; row < r1 + box_h - 8; row++) {
+        for (size_t col = margin + 6; col < 240 - margin - 6; col++) {
+            int bit = (packed[row * 30 + col / 8] >> (7 - (col % 8))) & 1;
+            plain_total++;
+            if (!bit) {
+                plain_black++;
+            }
+        }
+    }
+    CHECK(plain_black * 100 < plain_total * 8, "unselected row stays white background");
+
+    /* header has ink (title + link glyph) and the bottom margin is clean */
+    size_t header_ink = 0, margin_ink = 0;
+    for (size_t row = margin; row < rows_top; row++) {
+        for (size_t col = 0; col < 240; col++) {
+            if (!((packed[row * 30 + col / 8] >> (7 - (col % 8))) & 1)) {
+                header_ink++;
+            }
+        }
+    }
+    for (size_t row = 410; row < 416; row++) {
+        for (size_t col = 0; col < 240; col++) {
+            if (!((packed[row * 30 + col / 8] >> (7 - (col % 8))) & 1)) {
+                margin_ink++;
+            }
+        }
+    }
+    CHECK(header_ink > 200, "header renders title + glyph");
+    CHECK(margin_ink == 0, "bottom margin left clean");
+
     /* navigation */
     gui_shell_navigate(g, 1);
     CHECK(gui_shell_selected(g) == 1, "down to 1");

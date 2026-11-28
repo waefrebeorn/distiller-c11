@@ -10,9 +10,9 @@
  *   - DC low = command, DC high = data
  *   - reset: 100ms off, 20ms low, 20ms high
  *   - init: 0x04 power on, busy wait, 0x50/0x97 VCOM interval
- *   - display: 0x10 image bytes, 0x13 zeros, 0x12 refresh, busy
+ *   - display: 0x10 old baseline, 0x13 new frame, 0x12 refresh, busy
  *   - sleep: 0x02 power off, busy, 0x07 deep sleep + 0xA5
- *   - LUT: 0x20/0x21/0x22 (LUT_ALL 4G waveform, 200 bytes)
+ *   - LUT: 0x20..0x24 (LUT_ALL 4G waveform, 216 bytes: 5x42 + 6-byte tail)
  *
  * Transport is injected (ops vtable) so unit tests can record the
  * exact byte stream — the SLERM oracle check against v1 truth.

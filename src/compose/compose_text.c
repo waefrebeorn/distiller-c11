@@ -1,20 +1,15 @@
-/* compose.c — text/canvas composition for the e-ink (C11). */
+/* compose_text.c — the 5x7 bitmap font, glyph blit, text metrics and alignment.
+ *
+ * The table is COLUMN-major (5 bytes = 5 columns, bit0 = top row). Reading it
+ * row-major transposes every glyph to 7x5 — that was a shipped bug; the axis
+ * assertions in tests/test_compose.c pin it.
+ */
 
-#include "compose.h"
+#include "compose_internal.h"
 
-#include <stdlib.h>
 #include <string.h>
 
-struct canvas {
-    size_t width;
-    size_t height;
-    uint8_t *data;
-};
-
-/* 5x7 bitmap font for ASCII 32..126. Each glyph is 5 bytes (rows),
- * 7 bits per row (LSB = left). Built from the classic 5x7 font
- * table. NULL entries render as a space. */
-static const uint8_t FONT5X7[95][5] = {
+const uint8_t compose_font5x7[95][5] = {
     /* 32 space */ {0, 0, 0, 0, 0},
     /* 33 ! */     {0, 0, 95, 0, 0},
     /* 34 " */     {0, 7, 0, 7, 0},
@@ -112,65 +107,29 @@ static const uint8_t FONT5X7[95][5] = {
     /* 126 ~ */    {16, 8, 16, 32, 16},
 };
 
-canvas *canvas_create(size_t width, size_t height)
+static void draw_glyph(canvas *ctx, unsigned char ch, size_t x, size_t y,
+                       unsigned scale)
 {
-    if (width == 0 || height == 0) {
-        return NULL;
+    if (ch < 32 || ch > 126) {
+        ch = ' ';
     }
-    canvas *c = malloc(sizeof(*c));
-    if (c == NULL) {
-        return NULL;
-    }
-    c->width = width;
-    c->height = height;
-    c->data = malloc(width * height);
-    if (c->data == NULL) {
-        free(c);
-        return NULL;
-    }
-    memset(c->data, 255, width * height); /* white */
-    return c;
-}
-
-void canvas_free(canvas *ctx)
-{
-    if (ctx == NULL) {
-        return;
-    }
-    free(ctx->data);
-    free(ctx);
-}
-
-uint8_t *canvas_data(canvas *ctx) { return ctx ? ctx->data : NULL; }
-size_t canvas_width(const canvas *ctx) { return ctx ? ctx->width : 0; }
-size_t canvas_height(const canvas *ctx) { return ctx ? ctx->height : 0; }
-
-void canvas_fill_rect(canvas *ctx, size_t x, size_t y,
-                      size_t w, size_t h)
-{
-    if (ctx == NULL) {
-        return;
-    }
-    for (size_t yy = y; yy < y + h && yy < ctx->height; ++yy) {
-        for (size_t xx = x; xx < x + w && xx < ctx->width; ++xx) {
-            ctx->data[yy * ctx->width + xx] = 0;
+    const uint8_t *glyph = compose_font5x7[ch - 32];
+    for (size_t col = 0; col < CANVAS_GLYPH_W; ++col) {
+        uint8_t bits = glyph[col];
+        for (size_t row = 0; row < CANVAS_GLYPH_H; ++row) {
+            if ((bits >> row) & 1u) {
+                for (unsigned sy = 0; sy < scale; ++sy) {
+                    for (unsigned sx = 0; sx < scale; ++sx) {
+                        compose_put(ctx, x + col * scale + sx, y + row * scale + sy);
+                    }
+                }
+            }
         }
     }
 }
 
-void canvas_invert(canvas *ctx)
-{
-    if (ctx == NULL) {
-        return;
-    }
-    const size_t n = ctx->width * ctx->height;
-    for (size_t i = 0; i < n; ++i) {
-        ctx->data[i] = (uint8_t)(255 - ctx->data[i]);
-    }
-}
-
-int canvas_draw_text(canvas *ctx, const char *text,
-                     size_t x, size_t y, unsigned scale)
+int canvas_draw_text_n(canvas *ctx, const char *text, size_t n,
+                       size_t x, size_t y, unsigned scale)
 {
     if (ctx == NULL || text == NULL || scale == 0) {
         return -1;
@@ -179,33 +138,92 @@ int canvas_draw_text(canvas *ctx, const char *text,
         scale = 4;
     }
     size_t cx = x;
-    for (const char *p = text; *p; ++p) {
-        unsigned char ch = (unsigned char)*p;
+    size_t cy = y;
+    for (size_t i = 0; i < n && text[i] != '\0'; ++i) {
+        unsigned char ch = (unsigned char)text[i];
         if (ch == '\n') {
             cx = x;
+            cy += CANVAS_LINE_H * scale;
             continue;
         }
-        if (ch < 32 || ch > 126) {
-            ch = ' ';
+        draw_glyph(ctx, ch, cx, cy, scale);
+        cx += CANVAS_GLYPH_ADV * scale;
+    }
+    return 0;
+}
+
+int canvas_draw_text(canvas *ctx, const char *text,
+                     size_t x, size_t y, unsigned scale)
+{
+    if (text == NULL) {
+        return -1;
+    }
+    return canvas_draw_text_n(ctx, text, (size_t)-1, x, y, scale);
+}
+
+int canvas_draw_text_bold(canvas *ctx, const char *text,
+                          size_t x, size_t y, unsigned scale)
+{
+    if (ctx == NULL || text == NULL || scale == 0) {
+        return -1;
+    }
+    if (canvas_draw_text_n(ctx, text, (size_t)-1, x, y, scale) != 0) {
+        return -1;
+    }
+    return canvas_draw_text_n(ctx, text, (size_t)-1, x + 1, y, scale);
+}
+
+size_t canvas_text_width(const char *text, unsigned scale)
+{
+    if (text == NULL || scale == 0) {
+        return 0;
+    }
+    size_t n = strlen(text);
+    if (n == 0) {
+        return 0;
+    }
+    return (n * CANVAS_GLYPH_ADV - 1) * scale;
+}
+
+size_t canvas_text_height(unsigned scale)
+{
+    return scale ? CANVAS_GLYPH_H * scale : 0;
+}
+
+int canvas_draw_text_right(canvas *ctx, const char *text,
+                           size_t x_right, size_t y, unsigned scale)
+{
+    if (ctx == NULL || text == NULL) {
+        return -1;
+    }
+    size_t w = canvas_text_width(text, scale);
+    size_t x = (x_right > w) ? x_right - w : 0;
+    return canvas_draw_text(ctx, text, x, y, scale);
+}
+
+int canvas_draw_text_center(canvas *ctx, const char *text,
+                            size_t x0, size_t w, size_t y, unsigned scale)
+{
+    if (ctx == NULL || text == NULL) {
+        return -1;
+    }
+    size_t tw = canvas_text_width(text, scale);
+    size_t x = x0 + (w > tw ? (w - tw) / 2 : 0);
+    return canvas_draw_text(ctx, text, x, y, scale);
+}
+
+unsigned canvas_fit_scale(const char *text, size_t max_w, unsigned max_scale)
+{
+    if (text == NULL || max_scale == 0) {
+        return 0;
+    }
+    if (max_scale > 4) {
+        max_scale = 4;
+    }
+    for (unsigned s = max_scale; s > 0; --s) {
+        if (canvas_text_width(text, s) <= max_w) {
+            return s;
         }
-        const uint8_t *glyph = FONT5X7[ch - 32];
-        for (int row = 0; row < 5; ++row) {
-            uint8_t bits = glyph[row];
-            for (int bit = 0; bit < 7; ++bit) {
-                if (bits & (1u << bit)) {
-                    for (unsigned sy = 0; sy < scale; ++sy) {
-                        for (unsigned sx = 0; sx < scale; ++sx) {
-                            size_t px = cx + (size_t)bit * scale + sx;
-                            size_t py = y + (size_t)row * scale + sy;
-                            if (px < ctx->width && py < ctx->height) {
-                                ctx->data[py * ctx->width + px] = 0;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        cx += 6 * scale; /* 5 wide + 1 spacing */
     }
     return 0;
 }

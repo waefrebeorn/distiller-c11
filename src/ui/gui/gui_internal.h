@@ -1,0 +1,46 @@
+#ifndef GUI_INTERNAL_H
+#define GUI_INTERNAL_H
+
+/* gui_internal.h — private to src/ui/gui/. NOT a public header.
+ *
+ * File map:
+ *   gui_core.c    lifecycle, menu ownership, navigation, button edge detection
+ *   gui_render.c  layout maths, per-row drawing, the packed-frame render
+ */
+
+#include "gui.h"
+#include "../../compose/compose.h"
+
+struct gui_shell {
+    size_t width;
+    size_t height;
+    gui_menu_item *items;
+    size_t count;
+    size_t selected;
+    uint8_t last_button;
+};
+
+typedef struct gui_layout {
+    size_t margin;
+    size_t header_y;
+    size_t header_scale;
+    size_t rule_y;
+    size_t rule_t;
+    size_t rows_top;
+    size_t pitch;
+    size_t box_h;
+    size_t box_r;
+    size_t box_t;
+    size_t label_x;
+    size_t label_scale;
+    size_t icon_x;
+} gui_layout;
+
+/* Layout for a surface of `count` rows. */
+void gui_layout_for(const gui_shell *g, size_t count, gui_layout *l);
+
+/* One menu row. inverted = solid rounded band with white glyphs. */
+void gui_draw_row(canvas *c, const gui_layout *l, const gui_menu_item *item,
+                  size_t box_y, int inverted);
+
+#endif /* GUI_INTERNAL_H */

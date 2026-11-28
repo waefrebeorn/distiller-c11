@@ -5,7 +5,10 @@
  *
  * Converts a binary (0/255) HxW grayscale frame into the
  * 1-bit-per-pixel byte stream the e-ink driver expects:
- * LSB = leftmost pixel, each row padded to a byte boundary.
+ * MSB = leftmost pixel (bit7 of byte 0 is x=0), each row padded
+ * to a byte boundary. This matches the UC8253/SSD1680 RAM format
+ * and the v1 PIL "1" mode truth (see bindings/eink_c11.py:
+ * "12480 bytes, MSB-first").
  */
 
 #include <stdint.h>
