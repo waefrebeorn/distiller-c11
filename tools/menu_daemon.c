@@ -1,0 +1,151 @@
+/* menu_daemon.c — C11 menu + dashboard daemon (no Python).
+ *
+ * Owns the panel, renders with the shared C11 renderer, and serves the same
+ * /btn/<name> routes the v1 dashboard uses, so a phone remote keeps working
+ * unchanged. Two threads: the HTTP server (one thread per connection) and this
+ * one, which runs the idle policy — when the screen has been untouched for a
+ * while, it re-draws the current frame on the 4G waveform so contrast comes
+ * back without flashing the content away.
+ *
+ * usage: menu_daemon [--port 8001] [--idle-quality 8000] [--labels a,b,c]
+ */
+#define _POSIX_C_SOURCE 200809L
+
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "menu_http.h"
+#include "menu_state.h"
+
+#define MAX_ITEMS 16
+
+static const char *DEFAULT_ITEMS[] = {
+    "WIFI_SETTING", "TINY_DIFFUSION", "EBOOK_HID", "CAMERA_PRINT",
+    "GALLERY",      "GAME_ENGINE",    "SOUL",      "TRANSCRIPTION",
+};
+
+static volatile sig_atomic_t g_stop;
+
+static void on_signal(int sig)
+{
+    (void)sig;
+    g_stop = 1;
+}
+
+static long now_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
+/* Buttons the panel understands. Anything else is rejected by the server. */
+static int handle(void *ud, menu_req *r)
+{
+    menu_state *m = (menu_state *)ud;
+    if (r->btn == NULL) { /* status */
+        const int n = snprintf(r->out, r->cap,
+                               "{\"count\":%zu,\"selected\":%zu,\"labels\":[",
+                               menu_count(m), menu_selected(m));
+        int off = n;
+        for (size_t i = 0; i < menu_count(m) && off < (int)r->cap - 8; i++) {
+            off += snprintf(r->out + off, r->cap - (size_t)off, "%s\"%s\"",
+                            i ? "," : "", menu_label(m, i));
+        }
+        snprintf(r->out + off, r->cap - (size_t)off, "]}");
+        return 0;
+    }
+    int moved = 0;
+    if (strcmp(r->btn, "up") == 0) {
+        menu_move(m, -1);
+        moved = 1;
+    } else if (strcmp(r->btn, "down") == 0) {
+        menu_move(m, 1);
+        moved = 1;
+    } else if (strcmp(r->btn, "select") == 0) {
+        /* No app launcher yet: selecting means "apply and confirm" for now. */
+        moved = 1;
+    } else if (strcmp(r->btn, "back") == 0) {
+        moved = 1;
+    } else {
+        return -1;
+    }
+    if (!moved) {
+        return -1;
+    }
+    return menu_apply(m) == 0 ? 0 : -1;
+}
+
+int main(int argc, char **argv)
+{
+    int port = 8001;
+    long idle_quality_ms = 8000;
+    const char *labels[MAX_ITEMS];
+    size_t count = sizeof(DEFAULT_ITEMS) / sizeof(DEFAULT_ITEMS[0]);
+    for (size_t i = 0; i < count; i++) {
+        labels[i] = DEFAULT_ITEMS[i];
+    }
+    char *split = NULL;
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
+            port = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--idle-quality") == 0 && i + 1 < argc) {
+            idle_quality_ms = atol(argv[++i]);
+        } else if (strcmp(argv[i], "--labels") == 0 && i + 1 < argc) {
+            split = argv[++i];
+        } else if (strcmp(argv[i], "--no-quality") == 0) {
+            idle_quality_ms = 0;
+        }
+    }
+    if (split != NULL) { /* comma separated */
+        count = 0;
+        char *save = NULL;
+        for (char *tok = strtok_r(split, ",", &save);
+             tok != NULL && count < MAX_ITEMS;
+             tok = strtok_r(NULL, ",", &save)) {
+            labels[count++] = tok;
+        }
+    }
+
+    signal(SIGINT, on_signal);
+    signal(SIGTERM, on_signal);
+
+    menu_state *m = menu_open(labels, count, 0);
+    if (m == NULL) {
+        fprintf(stderr, "menu_open failed (panel busy?)\n");
+        return 1;
+    }
+    fprintf(stderr, "menu daemon: %zu items, port %d, idle quality %ld ms\n", count,
+            port, idle_quality_ms);
+    if (menu_apply(m) != 0) {
+        fprintf(stderr, "first paint failed\n");
+    }
+
+    if (idle_quality_ms > 0) {
+        /* Idle policy on this thread: press the quality refresh when the screen
+         * has been quiet, then keep quiet until the next action. */
+        long last_quality = now_ms();
+        while (!g_stop) {
+            struct timespec ts = {.tv_sec = 0, .tv_nsec = 250 * 1000000L};
+            nanosleep(&ts, NULL);
+            if (menu_quality_due(m) && menu_idle_ms(m) >= idle_quality_ms &&
+                now_ms() - last_quality >= idle_quality_ms) {
+                if (menu_quality(m) == 0) {
+                    fprintf(stderr, "idle quality refresh done\n");
+                }
+                last_quality = now_ms();
+            }
+        }
+        menu_close(m);
+        return 0;
+    }
+
+    const int rc = menu_http_serve(port, handle, m); /* blocks */
+    menu_close(m);
+    return rc == 0 ? 0 : 1;
+}
