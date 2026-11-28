@@ -128,6 +128,18 @@ int gallery_render(const char *path, size_t width, size_t height,
     place_contain(&img, canvas, width, height);
     png_free(&img);
 
+    /* pack_bits() takes no capacity, so the caller's buffer must be checked
+     * BEFORE the write, not compared afterwards. */
+    const size_t need = pack_size(pk);
+    if (frame_bytes < need) {
+        free(canvas);
+        free(bin);
+        dither_free(d);
+        pack_free(pk);
+        snprintf(err, errcap, "frame buffer too small (%zu, need %zu)",
+                 frame_bytes, need);
+        return -1;
+    }
     dither_bayer8(d, canvas, bin);
     const long written = pack_bits(pk, bin, packed_out);
     free(canvas);
