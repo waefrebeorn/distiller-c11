@@ -1,26 +1,14 @@
-/* camfeed_device.c — Media Foundation device bring-up, behind an opaque handle.
+/* camfeed_device.c — the opaque capture handle: open, close, facts, grab.
  *
- * Media Foundation types never leave this file: callers hold a void* and ask
- * for stream facts through camfeed_stream_info(). That keeps the capture loop
- * free of MF headers and makes "which device did we pick" testable in one
- * place.
- *
- * Device choice: friendly-name substring (default "onn"), else the first
- * enumerated device. Format: ask for RGB32, fall back to the native type when
- * MF refuses (it does at 2592x1944 — MF_E_INVALIDMEDIATYPE).
+ * Device choice lives in camfeed_select.c, format negotiation in
+ * camfeed_format.c; this file owns the lifetime and the frame extraction. Media
+ * Foundation types never escape it.
  */
 
-#define COBJMACROS
-#define WIN32_LEAN_AND_MEAN
-#include "camfeed_rig.h"
-
-#include <mfapi.h>
-#include <mfidl.h>
-#include <mfreadwrite.h>
+#include "camfeed_internal.h"
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 /* Pixel format tags as the capture loop understands them. */
 #define CAMFMT_RGB32 0
@@ -31,67 +19,21 @@ typedef struct {
     IMFSourceReader *reader;
 } cam_dev;
 
-static int keep_device(IMFActivate *act)
-{
-    LPWSTR name = NULL;
-    UINT32 len = 0;
-    if (FAILED(IMFActivate_GetAllocatedString(act, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME,
-                                              &name, &len))) {
-        return 0;
-    }
-    char narrow[256] = {0};
-    WideCharToMultiByte(CP_UTF8, 0, name, -1, narrow, sizeof(narrow) - 1, NULL, NULL);
-    CoTaskMemFree(name);
-    CharLowerA(narrow);
-    char want[128];
-    snprintf(want, sizeof(want), "%s", g_device);
-    CharLowerA(want);
-    return strstr(narrow, want) != NULL;
-}
-
 void *camfeed_open_device(void)
 {
-    IMFAttributes *attr = NULL;
-    if (FAILED(MFCreateAttributes(&attr, 1))) {
-        return NULL;
-    }
-    IMFAttributes_SetGUID(attr, &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
-                          &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID);
-    IMFActivate **devs = NULL;
-    UINT32 count = 0;
-    HRESULT hr = MFEnumDeviceSources(attr, &devs, &count);
-    camfeed_log("MFEnumDeviceSources hr=0x%08lx count=%u", (unsigned long)hr,
-                (unsigned)count);
-    if (FAILED(hr) || count == 0) {
-        IMFAttributes_Release(attr);
-        return NULL;
-    }
-    IMFActivate *chosen = NULL;
-    for (UINT32 i = 0; i < count; i++) {
-        if (chosen == NULL && keep_device(devs[i])) {
-            chosen = devs[i];
-            IMFActivate_AddRef(chosen);
-        }
-    }
+    IMFActivate *chosen = camfeed_pick_device();
     if (chosen == NULL) {
-        chosen = devs[0];
-        IMFActivate_AddRef(chosen);
+        return NULL;
     }
-    for (UINT32 i = 0; i < count; i++) {
-        IMFActivate_Release(devs[i]);
-    }
-    CoTaskMemFree(devs);
-    IMFAttributes_Release(attr);
-
     IMFMediaSource *src = NULL;
     IMFSourceReader *reader = NULL;
-    HRESULT hr2 = IMFActivate_ActivateObject(chosen, &IID_IMFMediaSource, (void **)&src);
-    camfeed_log("ActivateObject hr=0x%08lx src=%p", (unsigned long)hr2, (void *)src);
-    if (SUCCEEDED(hr2)) {
-        HRESULT hr3 = MFCreateSourceReaderFromMediaSource(src, NULL, &reader);
-        camfeed_log("MFCreateSourceReader hr=0x%08lx reader=%p", (unsigned long)hr3,
+    HRESULT hr = IMFActivate_ActivateObject(chosen, &IID_IMFMediaSource, (void **)&src);
+    camfeed_log("ActivateObject hr=0x%08lx src=%p", (unsigned long)hr, (void *)src);
+    if (SUCCEEDED(hr)) {
+        HRESULT hr2 = MFCreateSourceReaderFromMediaSource(src, NULL, &reader);
+        camfeed_log("MFCreateSourceReader hr=0x%08lx reader=%p", (unsigned long)hr2,
                     (void *)reader);
-        if (FAILED(hr3)) {
+        if (FAILED(hr2)) {
             reader = NULL;
         }
         IMFMediaSource_Release(src);
@@ -100,26 +42,10 @@ void *camfeed_open_device(void)
     if (reader == NULL) {
         return NULL;
     }
-
-    IMFMediaType *mt = NULL;
-    MFCreateMediaType(&mt);
-    IMFMediaType_SetGUID(mt, &MF_MT_MAJOR_TYPE, &MFMediaType_Video);
-    IMFMediaType_SetGUID(mt, &MF_MT_SUBTYPE, &MFVideoFormat_RGB32);
-    HRESULT hr4 = IMFSourceReader_SetCurrentMediaType(
-        reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM, NULL, mt);
-    camfeed_log("SetCurrentMediaType(RGB32) hr=0x%08lx", (unsigned long)hr4);
-    IMFMediaType_Release(mt);
-    if (FAILED(hr4)) {
-        IMFMediaType *native = NULL;
-        HRESULT hr5 = IMFSourceReader_GetNativeMediaType(
-            reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, &native);
-        camfeed_log("GetNativeMediaType hr=0x%08lx", (unsigned long)hr5);
-        if (SUCCEEDED(hr5) && native != NULL) {
-            HRESULT hr6 = IMFSourceReader_SetCurrentMediaType(
-                reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM, NULL, native);
-            camfeed_log("SetCurrentMediaType(native) hr=0x%08lx", (unsigned long)hr6);
-            IMFMediaType_Release(native);
-        }
+    if (camfeed_apply_format(reader) != 0) {
+        /* Keep going: stream_info() reports what actually stuck, and the
+         * conversion path fails loudly if the format is unusable. */
+        camfeed_log("no media type applied; relying on the default");
     }
 
     cam_dev *dev = calloc(1, sizeof(*dev));
