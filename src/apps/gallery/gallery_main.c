@@ -72,7 +72,9 @@ int main(int argc, char **argv)
     int timeout_s = 0;
     const char *save_path = NULL;
     int no_panel = 0;
-    int wave_boot = 0; /* 1: white slate then partial; 0: 4G scan */
+    int wave_boot = 0; /* 1: white slate then partial */
+    int wave_fast = 1; /* default: partial waveform (1-bit content; 4G
+                        * under-drives white — measured 76 vs 50) */
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--dir") == 0 && i + 1 < argc) {
@@ -85,6 +87,10 @@ int main(int argc, char **argv)
             timeout_s = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--buttons") == 0 && i + 1 < argc) {
             buttons_dev = argv[++i];
+        } else if (strcmp(argv[i], "--wave-fast") == 0) {
+            wave_fast = 1;
+        } else if (strcmp(argv[i], "--wave-4g") == 0) {
+            wave_fast = 0;
         } else if (strcmp(argv[i], "--wave-boot") == 0) {
             wave_boot = 1;
         } else if (strcmp(argv[i], "--no-panel") == 0) {
@@ -150,6 +156,18 @@ int main(int argc, char **argv)
         }
         if (einkdrv_pi_display_partial(frame) != 0) {
             fprintf(stderr, "gallery: display failed\n");
+            einkdrv_pi_close();
+            free(frame);
+            return 2;
+        }
+        goto first_paint_done;
+    }
+    if (!no_panel && wave_fast) {
+        /* 1-bit content goes out on the partial waveform, the same one v1's
+         * pic_display uses: the 4G LUT is for gray levels and under-drives
+         * white (measured: white 50 with 4G vs 81 with the fast waveform). */
+        if (einkdrv_pi_init_fast() != 0 || einkdrv_pi_display(frame) != 0) {
+            fprintf(stderr, "gallery: fast paint failed\n");
             einkdrv_pi_close();
             free(frame);
             return 2;
