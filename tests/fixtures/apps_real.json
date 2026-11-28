@@ -1,0 +1,28 @@
+{
+  "schema": "distiller-app-registry-v1",
+  "note": "The shared registry that unifies the v1 e-ink UI and the v2 Distiller-Phone web UI. Both interfaces read this file. The v1's 8 original beta apps are preserved exactly; web entries expose the v2's remote face.",
+  "devices": {
+    "v1": {"name": "Distiller One (v0.5 beta)", "ip": "192.168.1.251", "ui": "e-ink 240x416", "role": "local face"},
+    "v2": {"name": "Distiller CM5 (Distiller-Phone)", "ip": "192.168.1.70", "ui": "web :3000", "role": "remote face"}
+  },
+  "apps": [
+    {"id": "wifi", "name": "WIFI_SETTING", "local": "app_wifi_setting.py", "web": null, "category": "system", "origin": "v1-beta"},
+    {"id": "diffusion", "name": "TINY_DIFFUSION", "local": "app_tiny_diffusion.py", "web": null, "category": "ai", "origin": "v1-beta"},
+    {"id": "ebook", "name": "EBOOK_HID", "local": "app_ebook_kid.py", "web": null, "category": "read", "origin": "v1-beta"},
+    {"id": "camera", "name": "CAMERA_PRINT", "local": "app_camera_paint.py", "web": null, "category": "camera", "origin": "v1-beta"},
+    {"id": "gallery", "name": "GALLERY", "local": "app_gallery.py", "web": null, "category": "media", "origin": "v1-beta"},
+    {"id": "game", "name": "GAME_ENGINE", "local": "app_game_engine.py", "web": null, "category": "game", "origin": "v1-beta"},
+    {"id": "soul", "name": "SOUL", "local": "app_soul.py", "web": null, "category": "ai", "origin": "v1-beta"},
+    {"id": "transcription", "name": "TRANSCRIPTION", "local": "app_transcription.py", "web": null, "category": "ai", "origin": "v1-beta"},
+    {"id": "webui", "name": "DISTILLER-PHONE", "local": null, "web": "http://192.168.1.70:3000", "category": "remote", "origin": "v2"},
+    {"id": "device-apps", "name": "DEVICE APPS", "local": null, "web": "http://192.168.1.70:3000/device-apps", "category": "remote", "origin": "cohesive-update"}
+  ],
+  "categories": ["system", "ai", "read", "camera", "media", "game", "remote"],
+  "cohesion": {
+    "v1_reads": "this registry for its menu",
+    "v2_reads": "this registry for its DEVICE APPS section",
+    "bridge": "syncs apps.json to both; polls v1 current app; triggers launches",
+    "boot_v1": "rc.local -> boot_up.sh -> main.py (registry-driven menu)",
+    "boot_v2": "claude-code-web-manager -> happy-client (registry-aware)"
+  }
+}

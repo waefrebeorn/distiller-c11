@@ -9,7 +9,7 @@ OUT=build-native
 mkdir -p "$OUT"
 
 CC=${CC:-gcc}
-BASE="-std=c11 -O2 -Wall -Wextra -Isrc -Isrc/neon"
+BASE="-std=c11 -O2 -Wall -Wextra -Isrc -Isrc/neon -Itools"
 
 CORE="src/dither/dither.c src/pack/pack.c src/image/image.c src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c"
 CORE="$CORE src/eink/eink.c src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_status.c src/ui/registry/registry_json.c src/ui/registry/registry_load.c src/ui/registry/registry_app.c src/ui/registry/registry_query.c"
@@ -54,6 +54,7 @@ for t in test_pack test_dither test_image test_compose test_eink test_gui \
   if [ -f "tests/$t.c" ]; then run "$t" "tests/$t.c"; fi
 done
 
+[ -f tests/test_menu_config.c ] && run_opt test_menu_config tests/test_menu_config.c tools/menu_config.c
 [ -f tests/test_gallery.c ] && run_opt test_gallery tests/test_gallery.c src/apps/gallery/gallery_options.c src/apps/gallery/gallery_scan.c src/apps/gallery/gallery_view.c src/apps/gallery/png_chunk.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c
 [ -f tests/test_png.c ] && run_opt test_png tests/test_png.c src/apps/gallery/png_chunk.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c
 [ -f tests/test_neon_dot.c ] && run_opt test_neon_dot tests/test_neon_dot.c src/neon/neon_dot.c src/neon/neon_dot_q4k_q8k.c
