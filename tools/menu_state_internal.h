@@ -4,7 +4,8 @@
 /* menu_state_internal.h - the session struct, shared by the two menu_state TUs.
  *
  * File map:
- *   menu_state.c         labels, selection, render, frame cache, vitals, policy
+ *   menu_state.c         lifecycle, labels, selection, vitals, idle policy
+ *   menu_paint.c         the two panel moves: partial apply, 4G quality redraw
  *   menu_state_launch.c  app hand-over: release panel, run, take it back
  */
 

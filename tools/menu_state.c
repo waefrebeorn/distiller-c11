@@ -1,8 +1,13 @@
-/* menu_state.c — the menu session: labels, selection, panel, dirty policy.
+/* menu_state.c — the menu session: lifecycle, labels, selection, vitals, policy.
  *
- * Owns the one panel handle. Rendering goes through the shared C11 renderer
- * (gui_shell_*) and the packed frame is cached, so a quality refresh can redraw
- * the exact frame that is on the glass without re-rendering it.
+ * Owns the one panel handle (open/close) and the row data. Putting a frame on
+ * the glass is menu_paint.c, because those two calls have costs the rest of the
+ * code has to respect (~610 ms interaction, ~6.1 s quality redraw); launching an
+ * app is menu_state_launch.c, which releases the panel first.
+ *
+ * A quality refresh redraws the cached frame rather than re-rendering it: the
+ * vitals can change between a paint and a redraw, and redrawing something
+ * subtly different is how a "quality" pass ends up changing the page.
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -11,16 +16,10 @@
 
 #include <pthread.h>
 #include <stdio.h>
-#include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
-#include <time.h>
 
-#include "hw/einkdrv/einkdrv.h"
 #include "hw/einkdrv/einkdrv_pi.h"
-#include "ui/gui/gui.h"
 #include "ui/gui/gui_status.h"
-
 
 menu_state *menu_open(const char *const *labels, size_t count, size_t selected)
 {
@@ -41,12 +40,14 @@ menu_state *menu_open(const char *const *labels, size_t count, size_t selected)
         snprintf(m->items[i].app_id, sizeof(m->items[i].app_id), "app%zu", i);
     }
     if (einkdrv_pi_open() != 0) {
+        pthread_mutex_destroy(&m->lock);
         free(m);
         return NULL;
     }
     m->panel_open = 1;
     if (einkdrv_pi_boot() != 0) { /* full init + white slate + partial mode */
         einkdrv_pi_close();
+        pthread_mutex_destroy(&m->lock);
         free(m);
         return NULL;
     }
@@ -61,31 +62,10 @@ void menu_close(menu_state *m)
     }
     if (m->panel_open) {
         einkdrv_pi_close();
+        m->panel_open = 0;
     }
     pthread_mutex_destroy(&m->lock);
     free(m);
-}
-
-static int render_locked(menu_state *m)
-{
-    gui_shell *g = gui_shell_create(EPD_WIDTH, EPD_HEIGHT);
-    if (g == NULL) {
-        return -1;
-    }
-    gui_shell_set_status(g, m->battery_pct, m->wifi_ok);
-    if (gui_shell_set_menu(g, m->items, m->count) != 0) {
-        gui_shell_free(g);
-        return -1;
-    }
-    for (size_t i = 0; i < m->selected; i++) {
-        gui_shell_navigate(g, 1);
-    }
-    int rc = gui_shell_render(g, m->frame);
-    gui_shell_free(g);
-    if (rc == 0) {
-        m->have_frame = 1;
-    }
-    return rc;
 }
 
 int menu_move(menu_state *m, int dir)
@@ -131,41 +111,8 @@ const char *menu_label(const menu_state *m, size_t i)
     return m->items[i].label;
 }
 
-int menu_apply(menu_state *m)
-{
-    if (m == NULL) {
-        return -1;
-    }
-    pthread_mutex_lock(&m->lock);
-    int rc = render_locked(m);
-    if (rc == 0) {
-        rc = einkdrv_pi_display_partial(m->frame);
-    }
-    m->last_action_ms = menu_now_ms();
-    if (rc == 0) {
-        m->quality_due = 1;
-    }
-    pthread_mutex_unlock(&m->lock);
-    return rc;
-}
-
-int menu_quality(menu_state *m)
-{
-    if (m == NULL) {
-        return -1;
-    }
-    pthread_mutex_lock(&m->lock);
-    int rc = m->have_frame ? 0 : render_locked(m);
-    if (rc == 0) {
-        rc = einkdrv_pi_refresh_quality(m->frame);
-        if (rc == 0) {
-            m->quality_due = 0;
-        }
-    }
-    pthread_mutex_unlock(&m->lock);
-    return rc;
-}
-
+/* Returns 1 when the vitals changed (the caller repaints), 0 otherwise. An
+ * unreadable gauge leaves the previous value alone instead of clearing it. */
 int menu_refresh_status(menu_state *m)
 {
     if (m == NULL) {
