@@ -57,6 +57,8 @@ done
 # The SAM protocol without the UART: framing and decode are OS-free, so they run
 # here even though test_sam itself needs termios/poll.
 [ -f tests/test_sam_lines.c ] && run_opt test_sam_lines tests/test_sam_lines.c src/hw/sam/sam_frame.c src/hw/sam/sam_decode.c -Isrc/hw/sam
+# The dashboard's route grammar: pure string work, so it runs off-device.
+[ -f tests/test_http_parse.c ] && run_opt test_http_parse tests/test_http_parse.c tools/menu_http_parse.c
 [ -f tests/test_file_read.c ] && run_opt test_file_read tests/test_file_read.c
 [ -f tests/test_tool_opts.c ] && run_opt test_tool_opts tests/test_tool_opts.c tools/panel_menu_opts.c tools/dump_frame_opts.c
 [ -f tests/test_menu_config.c ] && run_opt test_menu_config tests/test_menu_config.c tools/menu_config.c

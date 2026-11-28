@@ -3,6 +3,11 @@
  * Deliberately minimal HTTP/1.0: no keep-alive, no chunking, no dependency. The
  * client is a phone browser on the same LAN and the payloads are tiny.
  *
+ * This file is now only the socket half plus the three handlers: the request
+ * grammar (which path, which app index, which button name) lives in
+ * menu_http_parse.c where it can be tested without a socket, and the page lives
+ * in menu_http_page.c.
+ *
  * The handler owns the truth, so this file keeps no state: /btn/<name> calls it
  * with the name, /status calls it with btn == NULL and a buffer to fill.
  */
@@ -10,6 +15,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "menu_http_internal.h"
+#include "menu_http_parse.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,7 +30,7 @@ static void send_all(int fd, const char *buf, size_t len)
 {
     size_t off = 0;
     while (off < len) {
-        ssize_t n = send(fd, buf + off, len - off, MSG_NOSIGNAL);
+        const ssize_t n = send(fd, buf + off, len - off, MSG_NOSIGNAL);
         if (n <= 0) {
             return;
         }
@@ -36,12 +42,13 @@ static void respond(int fd, int code, const char *ctype, const char *body)
 {
     char head[256];
     const size_t blen = strlen(body);
-    int n = snprintf(head, sizeof(head),
-                     "HTTP/1.0 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\n"
-                     "Access-Control-Allow-Origin: *\r\n"
-                     "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-                     "Cache-Control: no-store\r\nConnection: close\r\n\r\n",
-                     code, code == 200 ? "OK" : "Bad Request", ctype, blen);
+    const int n = snprintf(head, sizeof(head),
+                           "HTTP/1.0 %d %s\r\nContent-Type: %s\r\n"
+                           "Content-Length: %zu\r\n"
+                           "Access-Control-Allow-Origin: *\r\n"
+                           "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+                           "Cache-Control: no-store\r\nConnection: close\r\n\r\n",
+                           code, code == 200 ? "OK" : "Bad Request", ctype, blen);
     if (n > 0) {
         send_all(fd, head, (size_t)n);
     }
@@ -53,7 +60,7 @@ static char *read_request(int fd, char *buf, size_t cap)
 {
     size_t used = 0;
     while (used < cap - 1) {
-        ssize_t n = recv(fd, buf + used, cap - 1 - used, 0);
+        const ssize_t n = recv(fd, buf + used, cap - 1 - used, 0);
         if (n <= 0) {
             break;
         }
@@ -64,33 +71,19 @@ static char *read_request(int fd, char *buf, size_t cap)
         }
     }
     buf[cap - 1] = '\0';
-    char *sp1 = strchr(buf, ' ');
-    if (sp1 == NULL) {
-        return NULL;
-    }
-    char *path = sp1 + 1;
-    char *sp2 = strchr(path, ' ');
-    if (sp2 != NULL) {
-        *sp2 = '\0';
-    }
-    return path;
+    return menu_http_request_path(buf);
 }
 
-/* /app/<n> is the dashboard's tap-to-launch: same handler, prefixed name. */
 static void handle_app(menu_http_conn *c, const char *path)
 {
-    char name[NAME_MAX];
-    const char *num = path + 5; /* past "/app/" */
-    size_t n = 0;
-    while (num[n] >= '0' && num[n] <= '9' && n < 8) {
-        n++;
-    }
-    if (n == 0 || n > 6) {
+    unsigned index = 0;
+    if (menu_http_app_index(path, &index) != 0) {
         respond(c->fd, 400, "text/plain", "no app index");
         return;
     }
-    snprintf(name, sizeof(name), "app%.*s", (int)n, num);
-    menu_req req = {.btn = name, .out = NULL, .cap = 0};
+    char name[NAME_MAX];
+    snprintf(name, sizeof(name), "app%u", index);
+    menu_req req = { .btn = name, .out = NULL, .cap = 0 };
     if (c->fn(c->ud, &req) == 0) {
         respond(c->fd, 200, "text/plain", "ok");
     } else {
@@ -101,14 +94,8 @@ static void handle_app(menu_http_conn *c, const char *path)
 static void handle_button(menu_http_conn *c, const char *path)
 {
     char name[NAME_MAX];
-    const char *btn = path + 5; /* past "/btn/" */
-    size_t n = 0;
-    while (btn[n] != '\0' && btn[n] != '?' && btn[n] != '/' && n < sizeof(name) - 1) {
-        name[n] = btn[n];
-        n++;
-    }
-    name[n] = '\0';
-    menu_req req = {.btn = name, .out = NULL, .cap = 0};
+    const size_t n = menu_http_button_name(path, name, sizeof(name));
+    menu_req req = { .btn = name, .out = NULL, .cap = 0 };
     if (n == 0) {
         respond(c->fd, 400, "text/plain", "no button");
     } else if (c->fn(c->ud, &req) == 0) {
@@ -122,7 +109,7 @@ static void handle_status(menu_http_conn *c)
 {
     char body[512];
     body[0] = 0;
-    menu_req req = {.btn = NULL, .out = body, .cap = sizeof(body)};
+    menu_req req = { .btn = NULL, .out = body, .cap = sizeof(body) };
     if (c->fn(c->ud, &req) == 0) {
         respond(c->fd, 200, "application/json", body);
     } else {

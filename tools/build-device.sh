@@ -27,7 +27,7 @@ CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/
 . tools/flags.sh   # CFLAGS/INC/WARN: shared with check-tu.sh so the
                    # self-containment check uses the build's own flags
 
-gcc $CFLAGS -o "$OUT/menu_daemon" tools/menu_daemon.c tools/menu_config.c tools/menu_state.c tools/menu_paint.c tools/menu_state_launch.c \
+gcc $CFLAGS -o "$OUT/menu_daemon" tools/menu_daemon.c tools/menu_config.c tools/menu_state.c tools/menu_paint.c tools/menu_state_launch.c tools/menu_http_parse.c \
     tools/menu_http.c tools/menu_http_conn.c tools/menu_http_page.c tools/menu_buttons.c tools/menu_launch.c tools/menu_routes.c $CORE -lpthread
 gcc $CFLAGS -o "$OUT/badapple" tools/badapple.c tools/badapple_frames.c $CORE -lpthread
 gcc $CFLAGS -o "$OUT/panel_menu" tools/panel_menu.c tools/panel_menu_opts.c tools/panel_bench.c $CORE -lpthread

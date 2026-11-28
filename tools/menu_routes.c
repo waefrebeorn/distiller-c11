@@ -70,9 +70,24 @@ int menu_routes_handle(void *ud, menu_req *r)
         fprintf(stderr, "launch %s -> %d\n", menu_label(m, menu_selected(m)), rc);
         return rc >= 0 ? 0 : -1;
     } else if (strncmp(r->btn, "app", 3) == 0) {
-        /* Tap-to-launch from the dashboard: pick the row, then run it. */
-        const int idx = atoi(r->btn + 3);
-        if (idx < 0) {
+        /* Tap-to-launch from the dashboard: pick the row, then run it.
+         *
+         * The index must be checked against the menu, not just passed to
+         * menu_select: that function refuses an out-of-range index and leaves the
+         * selection alone, so without this check "GET /app/999" launched whatever
+         * row happened to be selected — a request the browser can send by typo,
+         * starting an app nobody asked for. */
+        const char *digits = r->btn + 3;
+        if (digits[0] < '0' || digits[0] > '9') {
+            return -1; /* "apple" is not app 0 */
+        }
+        for (const char *p = digits; *p != '\0'; ++p) {
+            if (*p < '0' || *p > '9') {
+                return -1;
+            }
+        }
+        const int idx = atoi(digits);
+        if (idx < 0 || (size_t)idx >= menu_count(m)) {
             return -1;
         }
         menu_select(m, (size_t)idx);

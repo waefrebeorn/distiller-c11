@@ -74,6 +74,10 @@ int menu_move(menu_state *m, int dir)
         return -1;
     }
     pthread_mutex_lock(&m->lock);
+    if (m->count == 0) { /* nothing to select: modulo by zero is not a menu */
+        pthread_mutex_unlock(&m->lock);
+        return -1;
+    }
     if (dir < 0) {
         m->selected = (m->selected == 0) ? m->count - 1 : m->selected - 1;
     } else {
