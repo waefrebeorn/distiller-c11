@@ -37,6 +37,8 @@ static const char *DEFAULT_ITEMS[] = {
 };
 
 static volatile sig_atomic_t g_stop;
+static const char *g_buttons_dev;   /* NULL when buttons are off */
+static int g_buttons_on;
 
 static void on_signal(int sig)
 {
@@ -50,6 +52,8 @@ static long now_ms(void)
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
 }
+
+static void on_key(void *ud, int key); /* hardware buttons, defined below */
 
 /* Buttons the panel understands. Anything else is rejected by the server. */
 static int handle(void *ud, menu_req *r)
@@ -80,7 +84,15 @@ static int handle(void *ud, menu_req *r)
         if (!menu_selected_launchable(m)) {
             return -1;
         }
+        /* v1 stops SAM monitoring before hand-off: the child opens the same
+         * UART, and two readers split the byte stream. Restart it after. */
+        if (g_buttons_on) {
+            menu_buttons_stop();
+        }
         const int rc = menu_launch_selected(m);
+        if (g_buttons_on) {
+            g_buttons_on = (menu_buttons_start(g_buttons_dev, 9600, on_key, m) == 0);
+        }
         fprintf(stderr, "launch %s -> %d\n", menu_label(m, menu_selected(m)), rc);
         return rc >= 0 ? 0 : -1;
     } else if (strcmp(r->btn, "back") == 0) {
@@ -114,9 +126,10 @@ int main(int argc, char **argv)
     const char *labels[MAX_ITEMS];
     static char labelbuf[MAX_ITEMS][96];
     const char *registry_path = NULL;
-    const char *apps_dir = "/home/distiller/DistillerSDK/examples";
+    const char *apps_dir = "/home/distiller/DistillerSDK";
+    const char *cmd_prefix = "examples/";
     const char *python = "/home/distiller/DistillerSDK/venv/bin/python";
-    int launch_timeout_ms = 120000;
+    int launch_timeout_ms = 300000; /* v1 LAUNCH_TIMEOUT = 300 s */
     const char *scripts[MAX_ITEMS];
     static char scriptbuf[MAX_ITEMS][128];
     size_t count = sizeof(DEFAULT_ITEMS) / sizeof(DEFAULT_ITEMS[0]);
@@ -136,6 +149,8 @@ int main(int argc, char **argv)
             registry_path = argv[++i];
         } else if (strcmp(argv[i], "--apps-dir") == 0 && i + 1 < argc) {
             apps_dir = argv[++i];
+        } else if (strcmp(argv[i], "--cmd-prefix") == 0 && i + 1 < argc) {
+            cmd_prefix = argv[++i];
         } else if (strcmp(argv[i], "--python") == 0 && i + 1 < argc) {
             python = argv[++i];
         } else if (strcmp(argv[i], "--launch-timeout") == 0 && i + 1 < argc) {
@@ -189,7 +204,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "menu_open failed (panel busy?)\n");
         return 1;
     }
-    menu_set_apps(m, scripts, apps_dir, python, launch_timeout_ms);
+    menu_set_apps(m, scripts, apps_dir, cmd_prefix, python, launch_timeout_ms);
     fprintf(stderr, "menu daemon: %zu items, port %d, idle quality %ld ms\n", count,
             port, idle_quality_ms);
     if (menu_apply(m) != 0) {

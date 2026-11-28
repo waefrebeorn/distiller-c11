@@ -65,6 +65,9 @@ int einkdrv__reset(einkdrv *d);
 
 /* Bounding box of the changed bytes between two packed frames.
  * Returns 0 when the frames are identical (nothing to drive). */
+/* All-black baseline, defined in einkdrv_display.c. */
+extern const uint8_t einkdrv__zero_frame[EPD_FRAME_BYTES];
+
 int einkdrv__dirty_box(const uint8_t *a, const uint8_t *b,
                        int *x0, int *y0, int *x1, int *y1);
 

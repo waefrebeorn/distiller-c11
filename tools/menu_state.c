@@ -29,6 +29,7 @@ struct menu_state {
     gui_menu_item items[MENU_MAX_ITEMS];
     char scripts[MENU_MAX_ITEMS][128]; /* what each row runs; "" = nothing */
     char apps_dir[256];
+    char cmd_prefix[64]; /* "examples/" — where bare script names live */
     char python[256];
     int launch_timeout_ms;
     size_t count;
@@ -179,7 +180,7 @@ int menu_quality_due(const menu_state *m)
 }
 
 void menu_set_apps(menu_state *m, const char *const *scripts, const char *apps_dir,
-                   const char *python, int timeout_ms)
+                   const char *cmd_prefix, const char *python, int timeout_ms)
 {
     if (m == NULL || scripts == NULL) {
         return;
@@ -192,6 +193,9 @@ void menu_set_apps(menu_state *m, const char *const *scripts, const char *apps_d
     }
     if (apps_dir != NULL) {
         snprintf(m->apps_dir, sizeof(m->apps_dir), "%s", apps_dir);
+    }
+    if (cmd_prefix != NULL) {
+        snprintf(m->cmd_prefix, sizeof(m->cmd_prefix), "%s", cmd_prefix);
     }
     if (python != NULL) {
         snprintf(m->python, sizeof(m->python), "%s", python);
@@ -222,10 +226,16 @@ int menu_launch_selected(menu_state *m)
     char cmd[512];
     const int is_py = (strstr(script, ".py") != NULL);
     const int has_slash = (strchr(script, '/') != NULL);
-    /* A bare file name is not on PATH (sh does not search "."), so run it
-     * relative to the apps dir the way a shell user would: ./app_x.sh */
-    char rel[160];
-    snprintf(rel, sizeof(rel), "%s%s", has_slash ? "" : "./", script);
+    /* Registry entries are bare file names ("app_gallery.py") that live in the
+     * SDK's examples dir, so the prefix puts them where v1 looks for them. */
+    char rel[256];
+    if (has_slash) {
+        snprintf(rel, sizeof(rel), "%s", script);
+    } else if (m->cmd_prefix[0] != 0) {
+        snprintf(rel, sizeof(rel), "%s%s", m->cmd_prefix, script);
+    } else {
+        snprintf(rel, sizeof(rel), "./%s", script); /* sh does not search "." */
+    }
     if (is_py && m->python[0] != 0) {
         snprintf(cmd, sizeof(cmd), "%s %s", m->python, rel);
     } else {

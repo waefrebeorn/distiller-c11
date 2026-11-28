@@ -1,26 +1,27 @@
-/* einkdrv_display.c — the four ways a frame reaches the glass.
+/* einkdrv_display.c — the whole-frame paths: full write and partial write.
  *
  *   display()          full RAM write (0x10 baseline, 0x13 frame, 0x12).
- *   display_partial()  same wire format, but skips the whole refresh when the
- *                      frame is identical; PTL windowing stays OFF (0x90/0x91/
- *                      0x92 hung this UC8253 — verified 2026-08-11).
- *   display_window()   the PTL windowed path, kept for hardware that supports
- *                      it. Not called by default.
- *   white_refresh()    genuine black->white drive, resets the baseline.
- *   clear_region()     white out a rectangle via the baseline.
+ *   display_partial()  same wire format, skipped entirely when the frame is
+ *                      identical; PTL windowing stays OFF (0x90/0x91/0x92 hung
+ *                      this UC8253 - verified 2026-08-11).
  *
- * Invariant for every path: last_frame is exactly what was written to 0x13.
- * A "white refresh" that writes white to both 0x10 and 0x13 is a no-op that
- * never clears yet claims the panel is white — that lie corrupts every later
- * baseline (it produced a full-screen ghost bug).
+ * Invariant: last_frame is exactly what was written to 0x13. A "white refresh"
+ * that writes white to both 0x10 and 0x13 is a no-op that never clears yet
+ * claims the panel is white - that lie corrupts every later baseline (it
+ * produced a full-screen ghost bug).
+ *
+ * Window and region ops live in einkdrv_window.c; the waveform-switching
+ * policies (white refresh, quality redraw) in einkdrv_refresh.c.
  */
 
 #include "einkdrv_internal.h"
 
 #include <string.h>
 
-static const uint8_t ZERO_FRAME[EPD_FRAME_BYTES]; /* all black, BSS */
-static const uint8_t WHITE_FRAME_BYTE = 0xFF;
+/* All-black reference, shared by every path that has no baseline yet. v1's
+ * pic_display starts from oldData = [0]*12480: the UC8253 drives each pixel
+ * from the 0x10 state toward the 0x13 state, so black is the true start. */
+const uint8_t einkdrv__zero_frame[EPD_FRAME_BYTES]; /* BSS, all zero */
 
 int einkdrv__dirty_box(const uint8_t *a, const uint8_t *b,
                        int *x0, int *y0, int *x1, int *y1)
@@ -72,7 +73,7 @@ int einkdrv_display(einkdrv *d, const uint8_t *frame)
      * pic_display does oldData = [0]*12480. A self-baseline says "nothing
      * changed", so the refresh barely drives and the page lands mid-grey
      * (measured band/page 0.80 vs 0.35 with the black baseline). */
-    const uint8_t *old = d->has_frame ? d->last_frame : ZERO_FRAME;
+    const uint8_t *old = d->has_frame ? d->last_frame : einkdrv__zero_frame;
     if (einkdrv__cmd(d, 0x10) != 0 || einkdrv__block(d, old, EPD_FRAME_BYTES) != 0) {
         return -1;
     }
@@ -116,145 +117,4 @@ int einkdrv_display_partial(einkdrv *d, const uint8_t *frame)
         return -1;
     }
     return einkdrv_display(d, frame);
-}
-
-int einkdrv_display_window(einkdrv *d, const uint8_t *frame,
-                           int x0, int y0, int x1, int y1)
-{
-    if (d == NULL || frame == NULL) {
-        return -1;
-    }
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 >= EPD_WIDTH) x1 = EPD_WIDTH - 1;
-    if (y1 >= EPD_HEIGHT) y1 = EPD_HEIGHT - 1;
-    if (x1 < x0 || y1 < y0) {
-        return -1;
-    }
-
-    /* PTL window: HRST/HRED are byte banks (x/8), VRST/VRED are lines,
-     * PT_SCAN=0 gates the scan to inside the window only. */
-    if (einkdrv__cmd(d, 0x90) != 0) {
-        return -1;
-    }
-    const uint8_t w[7] = {
-        (uint8_t)(x0 / 8),
-        (uint8_t)(x1 / 8),
-        (uint8_t)(y0 & 0xFF),
-        (uint8_t)((y0 >> 8) & 0x01),
-        (uint8_t)(y1 & 0xFF),
-        (uint8_t)((y1 >> 8) & 0x01),
-        0x00,
-    };
-    if (einkdrv__block(d, w, sizeof(w)) != 0) {
-        return -1;
-    }
-    if (einkdrv__cmd(d, 0x91) != 0) { /* partial in */
-        return -1;
-    }
-
-    const uint8_t *old = d->has_frame ? d->last_frame : ZERO_FRAME;
-    const int cb = (x1 / 8) - (x0 / 8) + 1; /* bytes per row in the window */
-    if (einkdrv__cmd(d, 0x10) != 0) {
-        return -1;
-    }
-    for (int r = y0; r <= y1; ++r) {
-        const uint8_t *row = old + (size_t)r * EPD_ROW_BYTES + (size_t)(x0 / 8);
-        if (einkdrv__block(d, row, (size_t)cb) != 0) {
-            return -1;
-        }
-    }
-    if (einkdrv__cmd(d, 0x13) != 0) {
-        return -1;
-    }
-    for (int r = y0; r <= y1; ++r) {
-        const uint8_t *row = frame + (size_t)r * EPD_ROW_BYTES + (size_t)(x0 / 8);
-        if (einkdrv__block(d, row, (size_t)cb) != 0) {
-            return -1;
-        }
-    }
-    if (einkdrv__refresh(d) != 0) {
-        return -1;
-    }
-    if (einkdrv__cmd(d, 0x92) != 0) { /* partial out */
-        return -1;
-    }
-    einkdrv__commit(d, frame);
-    return 0;
-}
-
-int einkdrv_white_refresh(einkdrv *d)
-{
-    if (d == NULL) {
-        return -1;
-    }
-    /* A white refresh is a full-panel transition: it belongs on the 4G
-     * waveform. Doing it while the partial waveform is loaded drags the
-     * controller into the ~5.7 s scan for every later frame (measured), so
-     * switch to the full LUT first and back to partial afterwards. */
-    const int was_partial = d->partial_mode;
-    if (was_partial && einkdrv_init(d) != 0) {
-        return -1;
-    }
-    /* Drive old=BLACK to new=WHITE: every particle crosses a real state
-     * change, so the panel really is clean white afterwards and last_frame=
-     * white is then the truth. */
-    uint8_t white[EPD_FRAME_BYTES];
-    memset(white, WHITE_FRAME_BYTE, sizeof(white));
-    if (einkdrv__cmd(d, 0x10) != 0 || einkdrv__block(d, ZERO_FRAME, EPD_FRAME_BYTES) != 0) {
-        return -1;
-    }
-    if (einkdrv__cmd(d, 0x13) != 0 || einkdrv__block(d, white, EPD_FRAME_BYTES) != 0) {
-        return -1;
-    }
-    if (einkdrv__refresh(d) != 0) {
-        return -1;
-    }
-    einkdrv__commit(d, white);
-    d->partial_count = 0;
-    if (was_partial && einkdrv_init_fast(d) != 0) {
-        return -1; /* partial mode is what the session expects */
-    }
-    return 0;
-}
-
-int einkdrv_refresh_quality(einkdrv *d, const uint8_t *frame)
-{
-    if (d == NULL || frame == NULL) {
-        return -1;
-    }
-    /* 4G first: the long scan is what actually reaches full black and full
-     * white, so this is where contrast comes back from. */
-    if (einkdrv_init(d) != 0) {
-        return -1;
-    }
-    if (einkdrv_display(d, frame) != 0) {
-        return -1;
-    }
-    /* Back to the interactive waveform, or the next frames cost 5.7 s. */
-    return einkdrv_init_fast(d);
-}
-
-int einkdrv_clear_region(einkdrv *d, int x0, int y0, int w, int h)
-{
-    if (d == NULL) {
-        return -1;
-    }
-    if (!d->has_frame) {
-        return einkdrv_white_refresh(d); /* no baseline to blend into */
-    }
-    uint8_t frame[EPD_FRAME_BYTES];
-    memcpy(frame, d->last_frame, EPD_FRAME_BYTES);
-    for (int y = y0; y < y0 + h && y < EPD_HEIGHT; ++y) {
-        if (y < 0) {
-            continue;
-        }
-        for (int x = x0; x < x0 + w && x < EPD_WIDTH; ++x) {
-            if (x < 0) {
-                continue;
-            }
-            frame[y * EPD_ROW_BYTES + (x >> 3)] |= (uint8_t)(1u << (7 - (x & 7)));
-        }
-    }
-    return einkdrv_display_partial(d, frame);
 }

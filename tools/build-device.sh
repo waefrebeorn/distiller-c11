@@ -1,0 +1,29 @@
+#!/bin/sh
+# build-device.sh — the device build, in one place.
+#
+# Every hand-typed gcc line on the CM4 was a copy of this list, and a split file
+# means editing all of them. One source list, two targets.
+set -eu
+cd "$(dirname "$0")/.."
+OUT=${1:-build}
+mkdir -p "$OUT"
+
+CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_pi.c
+      src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_draw.c
+      src/dither/dither.c src/pack/pack.c src/image/image.c
+      src/eink/eink.c src/eink/eink_pi.c
+      src/ui/registry/registry_load.c src/ui/registry/registry_json.c src/ui/registry/registry_query.c
+      src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c
+      src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_display.c
+      src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c
+      src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c
+      src/hw/sam/sam.c"
+
+CFLAGS="-std=c11 -O2 -Wall -Wextra -Isrc -pthread"
+
+gcc $CFLAGS -o "$OUT/menu_daemon" tools/menu_daemon.c tools/menu_state.c \
+    tools/menu_http.c tools/menu_buttons.c tools/menu_launch.c $CORE -lpthread
+gcc $CFLAGS -o "$OUT/panel_menu" tools/panel_menu.c $CORE -lpthread
+gcc $CFLAGS -shared -fPIC -o "$OUT/libeink_c11.so" tools/menu_state.c $CORE -lpthread
+
+echo "built: $OUT/menu_daemon $OUT/panel_menu $OUT/libeink_c11.so"

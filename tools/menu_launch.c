@@ -20,6 +20,9 @@
 #include <time.h>
 #include <unistd.h>
 
+/* sync() lives in unistd.h but glibc hides it behind _DEFAULT_SOURCE. */
+extern void sync(void);
+
 static long now_ms(void)
 {
     struct timespec ts;
@@ -32,6 +35,10 @@ int menu_launch(const char *cmd, const char *cwd, int timeout_ms)
     if (cmd == NULL || cmd[0] == '\0') {
         return -1;
     }
+    /* v1 does os.sync() before handing the hardware to an app: the child may
+     * open the same SPI/UART devices, so no buffered write may land after it
+     * starts. */
+    sync();
     pid_t pid = fork();
     if (pid < 0) {
         return -1;

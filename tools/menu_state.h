@@ -39,7 +39,7 @@ int menu_quality(menu_state *m);
  * launchable. `apps_dir` is the working directory, `python` the interpreter used
  * for *.py entries. */
 void menu_set_apps(menu_state *m, const char *const *scripts, const char *apps_dir,
-                   const char *python, int timeout_ms);
+                   const char *cmd_prefix, const char *python, int timeout_ms);
 
 /* Release the panel, run the selected app, take the panel back, repaint.
  * Returns the app's exit status, or -1 when the row has nothing to launch. */
