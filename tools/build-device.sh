@@ -22,7 +22,7 @@ CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/
       src/eink/eink.c src/eink/eink_pi.c
       src/ui/registry/registry_load.c src/ui/registry/registry_app.c src/ui/registry/registry_json.c src/ui/registry/registry_query.c
       $DRV
-      src/hw/sam/sam_uart.c src/hw/sam/sam_frame.c src/hw/sam/sam_decode.c src/hw/sam/sam_lines.c"
+      src/ui/input/appkeys.c src/hw/sam/sam_uart.c src/hw/sam/sam_frame.c src/hw/sam/sam_decode.c src/hw/sam/sam_lines.c"
 
 . tools/flags.sh   # CFLAGS/INC/WARN: shared with check-tu.sh so the
                    # self-containment check uses the build's own flags
@@ -47,7 +47,7 @@ gcc $CFLAGS -o "$OUT/gallery" \
     src/image/image.c \
     src/io/file_read.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c \
     src/pack/pack.c \
-    src/hw/sam/sam_uart.c src/hw/sam/sam_frame.c src/hw/sam/sam_decode.c src/hw/sam/sam_lines.c \
+    src/ui/input/appkeys.c src/hw/sam/sam_uart.c src/hw/sam/sam_frame.c src/hw/sam/sam_decode.c src/hw/sam/sam_lines.c \
     $DRV \
     -lpthread
 

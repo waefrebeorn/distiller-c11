@@ -74,7 +74,7 @@ else
   printf '%-16s FAIL  %s\n' drv_stream "$(tail -2 "$OUT/drv_stream.log" | tr '\n' ' ')"
 fi
 
-[ -f tests/test_sam.c ] && run_opt test_sam tests/test_sam.c src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c
+[ -f tests/test_sam.c ] && run_opt test_sam tests/test_sam.c src/ui/input/appkeys.c src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c
 [ -f tests/test_audio.c ] && run_opt test_audio tests/test_audio.c src/hw/audio/audio_ctl.c src/hw/audio/audio_pcm.c
 
 exit 0

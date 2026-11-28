@@ -1,7 +1,8 @@
 /* gallery_session.c — the panel visit: first paint, then browse.
  *
- * Everything panel- or button-shaped lives here; gallery_main only decides
- * *whether* to start a session. The waveform choice is explicit because it is
+ * Everything panel-shaped lives here; the buttons come from src/ui/input/appkeys
+ * (shared with the menu daemon) and gallery_main only decides *whether* to start
+ * a session. The waveform choice is explicit because it is
  * the difference between a crisp page and a grey one (see the drive-truth
  * reference): 1-bit content wants the partial waveform, never the 4G LUT.
  */
@@ -22,32 +23,32 @@
 #include "port/now.h"
 #include "hw/einkdrv/einkdrv.h"
 #include "hw/einkdrv/einkdrv_pi.h"
-#include "hw/sam/sam.h"
+#include "ui/input/appkeys.h"
 
 static atomic_int g_quit;
 static atomic_int g_pending; /* 1 up, 2 down, 4 select */
 
-static void on_button(sam *s, uint8_t state, void *user)
+/* The gallery's input policy: one pending key slot, last press wins, shutdown
+ * quits. The SAM plumbing itself is appkeys, shared with the menu daemon. */
+static void on_key(void *user, app_key key)
 {
-    (void)s;
     (void)user;
-    if (state & SAM_BTN_SHUTDOWN) {
+    switch (key) {
+    case APP_KEY_SHUTDOWN:
         atomic_store(&g_quit, 1);
-    }
-    if (state & SAM_BTN_UP) {
+        break;
+    case APP_KEY_UP:
         atomic_store(&g_pending, 1);
-    } else if (state & SAM_BTN_DOWN) {
+        break;
+    case APP_KEY_DOWN:
         atomic_store(&g_pending, 2);
-    } else if (state & SAM_BTN_SELECT) {
+        break;
+    case APP_KEY_SELECT:
         atomic_store(&g_pending, 4);
+        break;
+    default:
+        break;
     }
-}
-
-static void on_info(sam *s, const char *line, void *user)
-{
-    (void)s;
-    (void)line;
-    (void)user;
 }
 
 int gallery_session(const gallery_list *list, const gallery_opts *o)
@@ -101,12 +102,10 @@ int gallery_session(const gallery_list *list, const gallery_opts *o)
         return 0;
     }
 
+    app_keys *keys = NULL;
     if (o->buttons_dev != NULL) {
-        sam_callbacks cb = {.on_button = on_button, .on_info = on_info, .user = NULL};
-        sam *s = sam_open(o->buttons_dev, 9600, &cb);
-        if (s != NULL) {
-            sam_start(s);
-        } else {
+        keys = app_keys_open(o->buttons_dev, 9600, on_key, NULL);
+        if (keys == NULL) {
             fprintf(stderr, "gallery: no buttons (%s)\n", o->buttons_dev);
         }
     }
@@ -145,6 +144,7 @@ int gallery_session(const gallery_list *list, const gallery_opts *o)
         }
     }
 
+    app_keys_close(keys);
     einkdrv_pi_close();
     free(frame);
     return 0;
