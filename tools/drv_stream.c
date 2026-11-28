@@ -11,6 +11,7 @@
  */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "hw/einkdrv/einkdrv.h"
@@ -68,7 +69,7 @@ static void frame_b(uint8_t *f)
     }
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     einkdrv_ops ops = {
         .spi_write = spi_rec,
@@ -148,5 +149,17 @@ int main(void)
     einkdrv_free(d);
     printf("delays_ms=%ld total_bytes=%zu\n", delays_ms, n_events);
     printf("stream_hash=0x%016llx\n", (unsigned long long)h);
+
+    /* Optional oracle mode: drv_stream 0xa45ed1b5a2530c3c
+     * tools/host-tests.sh passes the expected hash, so no refactor of the driver
+     * TUs can change the wire stream without failing the suite. */
+    if (argc > 1) {
+        const unsigned long long want = strtoull(argv[1], NULL, 16);
+        if (want != h) {
+            printf("FAIL: stream hash changed (want 0x%016llx)\n", want);
+            return 1;
+        }
+        printf("drv_stream: ALL PASS\n");
+    }
     return 0;
 }

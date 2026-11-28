@@ -63,6 +63,10 @@ int einkdrv__write_lut(einkdrv *d);
 /* 100 ms settle + RST pulse (20 low / 20 high) — shared by both inits. */
 int einkdrv__reset(einkdrv *d);
 
+/* The cold register programme (einkdrv_setup.c): everything einkdrv_init()
+ * writes after the reset. Separate because it is a data sheet sequence. */
+int einkdrv__panel_setup(einkdrv *d);
+
 /* Bounding box of the changed bytes between two packed frames.
  * Returns 0 when the frames are identical (nothing to drive). */
 /* All-black baseline, defined in einkdrv_display.c. */

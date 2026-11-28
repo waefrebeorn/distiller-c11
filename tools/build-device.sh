@@ -14,7 +14,7 @@ CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/
       src/eink/eink.c src/eink/eink_pi.c
       src/ui/registry/registry_load.c src/ui/registry/registry_app.c src/ui/registry/registry_json.c src/ui/registry/registry_query.c
       src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c
-      src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_display.c
+      src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_setup.c src/hw/einkdrv/einkdrv_display.c
       src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c
       src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c
       src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c"
@@ -42,7 +42,7 @@ gcc $CFLAGS -o "$OUT/gallery" \
     src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c \
     src/hw/einkdrv/einkdrv_core.c \
     src/hw/einkdrv/einkdrv_waveform.c \
-    src/hw/einkdrv/einkdrv_init.c \
+    src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_setup.c \
     src/hw/einkdrv/einkdrv_display.c \
     src/hw/einkdrv/einkdrv_window.c \
     src/hw/einkdrv/einkdrv_refresh.c \
