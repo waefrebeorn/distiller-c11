@@ -22,7 +22,7 @@ add_library(distiller_c11 STATIC
   src/compose/compose_font.c
   src/compose/compose_draw.c
   src/eink/eink.c
-  src/hw/sam/sam.c
+  src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c
   src/hw/einkdrv/einkdrv_core.c
   src/hw/einkdrv/einkdrv_waveform.c
   src/hw/einkdrv/einkdrv_init.c
@@ -32,7 +32,7 @@ add_library(distiller_c11 STATIC
   src/hw/einkdrv/einkdrv_pi_api.c
   src/hw/einkdrv/einkdrv_pi_gpio.c
   src/eink/eink_pi.c
-  src/hw/audio/audio.c
+  src/hw/audio/audio_ctl.c src/hw/audio/audio_pcm.c
   src/ui/registry/registry_json.c
   src/ui/registry/registry_load.c src/ui/registry/registry_app.c
   src/ui/registry/registry_query.c

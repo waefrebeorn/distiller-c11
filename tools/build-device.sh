@@ -17,7 +17,7 @@ CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/
       src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_display.c
       src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c
       src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c
-      src/hw/sam/sam.c"
+      src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c"
 
 CFLAGS="-std=c11 -O2 -Wall -Wextra -Isrc -pthread"
 
@@ -39,7 +39,7 @@ gcc $CFLAGS -o "$OUT/gallery" \
     src/image/image.c \
     src/dither/dither.c \
     src/pack/pack.c \
-    src/hw/sam/sam.c \
+    src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c \
     src/hw/einkdrv/einkdrv_core.c \
     src/hw/einkdrv/einkdrv_waveform.c \
     src/hw/einkdrv/einkdrv_init.c \

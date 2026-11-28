@@ -1,29 +1,22 @@
-/* sam.c — SAM (RP2040) UART protocol module (C11). */
+/* sam_uart.c — the SAM port: checksum, termios setup, open/close, send.
+ *
+ * Nothing here interprets a byte the port receives; that is sam_lines.c. This
+ * half is testable as "did we configure a serial port correctly", the other half
+ * as "does a line mean the right button".
+ */
 
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE 1 /* CRTSCTS */
 
-#include "sam.h"
+#include "sam_internal.h"
 
-#include <errno.h>
 #include <fcntl.h>
-#include <poll.h>
-#include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <termios.h>
 #include <unistd.h>
-
-struct sam {
-    int fd;
-    int running;
-    pthread_t thread;
-    sam_callbacks cb;
-    char line[256];
-    size_t line_len;
-};
 
 uint8_t sam_crc8(const uint8_t *data, size_t len)
 {
@@ -56,8 +49,7 @@ static int set_baud(struct termios *tio, uint32_t baud)
     return 0;
 }
 
-sam *sam_open(const char *device, uint32_t baud,
-              const sam_callbacks *cb)
+sam *sam_open(const char *device, uint32_t baud, const sam_callbacks *cb)
 {
     if (device == NULL || cb == NULL) {
         return NULL;
@@ -97,59 +89,6 @@ sam *sam_open(const char *device, uint32_t baud,
     s->cb = *cb;
     s->running = 0;
     return s;
-}
-
-static void handle_line(sam *s)
-{
-    if (s->line_len == 0) {
-        return;
-    }
-    s->line[s->line_len] = '\0';
-    /* digit line = button state bitmask */
-    char *end = NULL;
-    long v = strtol(s->line, &end, 10);
-    if (end != s->line && *end == '\0' && v >= 0 && v <= 255) {
-        if (s->cb.on_button) {
-            s->cb.on_button(s, (uint8_t)v, s->cb.user);
-        }
-    } else {
-        if (s->cb.on_info) {
-            s->cb.on_info(s, s->line, s->cb.user);
-        }
-    }
-    s->line_len = 0;
-}
-
-static void *monitor_loop(void *arg)
-{
-    sam *s = arg;
-    char buf[64];
-    while (s->running) {
-        struct pollfd pfd = { .fd = s->fd, .events = POLLIN };
-        int pr = poll(&pfd, 1, 200);
-        if (pr > 0 && (pfd.revents & POLLIN)) {
-            ssize_t n = read(s->fd, buf, sizeof(buf));
-            if (n > 0) {
-                for (ssize_t i = 0; i < n; ++i) {
-                    if (buf[i] == '\n' || buf[i] == '\r') {
-                        handle_line(s);
-                    } else if (s->line_len < sizeof(s->line) - 1) {
-                        s->line[s->line_len++] = (char)buf[i];
-                    }
-                }
-            }
-        }
-    }
-    return NULL;
-}
-
-int sam_start(sam *s)
-{
-    if (s == NULL || s->running) {
-        return -1;
-    }
-    s->running = 1;
-    return pthread_create(&s->thread, NULL, monitor_loop, s);
 }
 
 void sam_close(sam *s)

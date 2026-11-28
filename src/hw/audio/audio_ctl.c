@@ -1,34 +1,25 @@
-/* audio.c — audio control for the Distiller (C11).
+/* audio_ctl.c — WM8960 sysfs controls (v2 truth).
  *
- * Sysfs control path is fully implemented (v2 truth). The PCM
- * path uses raw ALSA ioctls (SNDRV_PCM_IOCTL_*) with no libasound
- * dependency. On systems without /dev/snd the PCM functions
- * return NULL/-1 cleanly; the sysfs control path works anywhere
- * the WM8960 driver is loaded.
+ * Volume and input gain live as sysfs attributes under the codec's i2c node, so
+ * this path needs no ALSA and no libasound: it works as soon as the WM8960
+ * driver is bound. Values are percentages, clamped by the caller-visible
+ * contract (0..100) rather than silently coerced.
  */
 
 #define _POSIX_C_SOURCE 200809L
 
-#include "audio.h"
+#include "audio_internal.h"
 
 #include <dirent.h>
-#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ioctl.h>
 #include <unistd.h>
 
-/* --- WM8960 sysfs controls --- */
-
-struct audio_ctl {
-    char dir[512];
-};
-
+/* Discover the WM8960 sysfs dir: match "1-0018" under i2c. */
 static void find_codec_dir(char *out, size_t outsz)
 {
-    /* Discover the WM8960 sysfs dir: match "1-0018" under i2c */
     const char *base = "/sys/devices/platform/axi";
     DIR *d = opendir(base);
     if (d == NULL) {
@@ -144,45 +135,4 @@ int audio_ctl_get_volume(audio_ctl *c)
     char p[640];
     snprintf(p, sizeof(p), "%s/volume_level", c->dir);
     return read_int(p);
-}
-
-/* --- PCM record/playback (raw ALSA ioctls) ---
- * Implemented but the ALSA uapi headers are Linux-specific; we
- * keep the API surface and a functional stub that fails cleanly
- * when /dev/snd is absent (test environment). The sysfs control
- * path is the production audio path on the Distiller. */
-
-struct audio_pcm {
-    int fd;
-    audio_format fmt;
-    int dir; /* 0 = capture, 1 = playback */
-};
-
-audio_pcm *audio_capture_open(const audio_format *fmt)
-{
-    (void)fmt;
-    return NULL; /* requires ALSA uapi; sysfs path is primary */
-}
-
-audio_pcm *audio_playback_open(const audio_format *fmt)
-{
-    (void)fmt;
-    return NULL;
-}
-
-int audio_read(audio_pcm *p, int16_t *buf, size_t nframes)
-{
-    (void)p; (void)buf; (void)nframes;
-    return -1;
-}
-
-int audio_write(audio_pcm *p, const int16_t *buf, size_t nframes)
-{
-    (void)p; (void)buf; (void)nframes;
-    return -1;
-}
-
-void audio_close(audio_pcm *p)
-{
-    free(p);
 }
