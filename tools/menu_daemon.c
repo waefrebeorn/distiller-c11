@@ -18,6 +18,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "menu_buttons.h"
 #include "menu_http.h"
 #include "menu_state.h"
 
@@ -80,9 +81,22 @@ static int handle(void *ud, menu_req *r)
     return menu_apply(m) == 0 ? 0 : -1;
 }
 
+/* Hardware buttons share the daemon's state machine. */
+static void on_key(void *ud, int key)
+{
+    menu_state *m = (menu_state *)ud;
+    if (key == 1 || key == 2) { /* up / down */
+        menu_move(m, key == 1 ? -1 : 1);
+        menu_apply(m);
+    } else if (key == 8) { /* shutdown: leave the panel in a clean state */
+        menu_quality(m);
+    }
+}
+
 int main(int argc, char **argv)
 {
     int port = 8001;
+    const char *buttons_dev = NULL;
     long idle_quality_ms = 8000;
     const char *labels[MAX_ITEMS];
     size_t count = sizeof(DEFAULT_ITEMS) / sizeof(DEFAULT_ITEMS[0]);
@@ -98,6 +112,8 @@ int main(int argc, char **argv)
             idle_quality_ms = atol(argv[++i]);
         } else if (strcmp(argv[i], "--labels") == 0 && i + 1 < argc) {
             split = argv[++i];
+        } else if (strcmp(argv[i], "--buttons") == 0 && i + 1 < argc) {
+            buttons_dev = argv[++i];
         } else if (strcmp(argv[i], "--no-quality") == 0) {
             idle_quality_ms = 0;
         }
@@ -124,6 +140,14 @@ int main(int argc, char **argv)
             port, idle_quality_ms);
     if (menu_apply(m) != 0) {
         fprintf(stderr, "first paint failed\n");
+    }
+    if (buttons_dev != NULL) {
+        if (menu_buttons_start(buttons_dev, 9600, on_key, m) == 0) {
+            fprintf(stderr, "buttons: %s @9600\n", buttons_dev);
+        } else {
+            fprintf(stderr, "buttons: %s unavailable (v1 menu still owns it?)\n",
+                    buttons_dev);
+        }
     }
 
     if (idle_quality_ms > 0) {

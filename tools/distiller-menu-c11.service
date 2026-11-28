@@ -1,0 +1,17 @@
+[Unit]
+Description=Distiller One Menu (C11) + Web Remote
+After=network.target sound.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=distiller
+WorkingDirectory=/home/distiller/distiller-c11
+ExecStart=/home/distiller/distiller-c11/build/menu_daemon --port 8001 --buttons /dev/ttyAMA3 --idle-quality 8000
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
