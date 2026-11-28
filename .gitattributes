@@ -1,5 +1,5 @@
-* text=auto
-*.sh text eol=lf
-*.c text eol=lf
-*.h text eol=lf
-*.md text eol=lf
+# The build runs on Linux (CM4) and edits happen on Windows; a CRLF script is a
+# "cannot execute: required file not found" on the device. Keep LF everywhere.
+* text=auto eol=lf
+*.png binary
+*.bin binary
