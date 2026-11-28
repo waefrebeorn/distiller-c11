@@ -41,7 +41,7 @@ typedef struct {
 
 static void decode_scales_neon(const uint8_t *scales, uint32_t *utmp)
 {
-    uint32_t tmp0 = 0, tmp1 = 0, tmp2 = 0, tmp3 = 0;
+    uint32_t tmp0 = 0, tmp1 = 0, tmp2 = 0;
     memcpy(&tmp0, scales + 0, 4);
     memcpy(&tmp1, scales + 4, 4);
     memcpy(&tmp2, scales + 8, 4);
@@ -102,7 +102,6 @@ void neon_vec_dot_q4_K_q8_K_impl(int n, float *GGML_RESTRICT s, size_t bs,
 
     for (int i = 0; i < nb; ++i) {
         const uint8_t *GGML_RESTRICT q4 = x[i].qs;
-        const int8_t *GGML_RESTRICT q8 = y[i].qs;
 
         /* dequant Q4_K nibbles -> int8 (values 0-15) */
         int8_t *GGML_RESTRICT a = aux8;

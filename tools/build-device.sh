@@ -19,7 +19,8 @@ CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/
       src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c
       src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c"
 
-CFLAGS="-std=c11 -O2 -Wall -Wextra -Isrc -pthread"
+. tools/flags.sh   # CFLAGS/INC/WARN: shared with check-tu.sh so the
+                   # self-containment check uses the build's own flags
 
 gcc $CFLAGS -o "$OUT/menu_daemon" tools/menu_daemon.c tools/menu_config.c tools/menu_state.c tools/menu_paint.c tools/menu_state_launch.c \
     tools/menu_http.c tools/menu_http_conn.c tools/menu_http_page.c tools/menu_buttons.c tools/menu_launch.c tools/menu_routes.c $CORE -lpthread
