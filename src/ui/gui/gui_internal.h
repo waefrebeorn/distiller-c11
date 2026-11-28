@@ -12,6 +12,7 @@
 
 #include "gui.h"
 #include "../../compose/compose.h"
+#include "../../eink/eink.h"
 
 struct gui_shell {
     size_t width;
@@ -22,6 +23,7 @@ struct gui_shell {
     uint8_t last_button;
     int battery_pct; /* -1 unknown */
     int wifi_ok;     /* -1 unknown */
+    eink_frame *pipe; /* dither + pack scratch, owned for the shell's life */
 };
 
 typedef struct gui_layout {

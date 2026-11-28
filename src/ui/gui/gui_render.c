@@ -11,8 +11,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../dither/dither.h"
-#include "../../pack/pack.h"
 #include "icons.h"
 
 void gui_layout_for(const gui_shell *g, size_t count, gui_layout *l)
@@ -59,32 +57,14 @@ int gui_shell_render(gui_shell *g, uint8_t *packed_out)
         gui_draw_row(c, &l, &g->items[i], box_y, i == g->selected);
     }
 
-    /* dither + pack. The shell paints pure 0/255 so the dither pass is a
-     * no-op here; it stays in the chain because full-frame image apps reuse
-     * this path with grayscale content. */
-    dither_ctx *d = dither_create(g->width, g->height);
-    if (d == NULL) {
+    /* dither + pack through the one pipeline in the tree (src/eink). The shell
+     * paints pure 0/255 so the bayer pass is a no-op on the content, but the
+     * chain has to be the same one photo apps use — two hand-rolled copies of
+     * "dither, then pack" is how they drift apart. */
+    if (eink_render_gray(g->pipe, canvas_data(c), packed_out) < 0) {
         canvas_free(c);
         return -1;
     }
-    uint8_t *raw = malloc(g->width * g->height);
-    if (raw == NULL) {
-        dither_free(d);
-        canvas_free(c);
-        return -1;
-    }
-    dither_bayer8(d, canvas_data(c), raw);
-    pack_ctx *p = pack_create(g->width, g->height);
-    if (p == NULL) {
-        free(raw);
-        dither_free(d);
-        canvas_free(c);
-        return -1;
-    }
-    pack_bits(p, raw, packed_out);
-    pack_free(p);
-    free(raw);
-    dither_free(d);
     canvas_free(c);
     return 0;
 }

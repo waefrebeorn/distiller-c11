@@ -18,6 +18,14 @@ gui_shell *gui_shell_create(size_t width, size_t height)
     g->height = height;
     g->battery_pct = -1;
     g->wifi_ok = -1;
+    /* One pipeline per shell: the dither and pack scratch is reused by every
+     * render instead of being allocated and freed on each frame. */
+    g->pipe = eink_create(width, height);
+    if (g->pipe == NULL) {
+        free(g);
+        return NULL;
+    }
+    eink_set_dither_mode(g->pipe, EINK_DITHER_BAYER8);
     return g;
 }
 
@@ -36,6 +44,7 @@ void gui_shell_free(gui_shell *g)
         return;
     }
     free(g->items);
+    eink_free(g->pipe);
     free(g);
 }
 

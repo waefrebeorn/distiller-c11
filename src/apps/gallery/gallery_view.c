@@ -16,9 +16,8 @@
 
 #include "apps/gallery/png_decode.h"
 #include "io/file_read.h"
-#include "dither/dither.h"
+#include "eink/eink.h"
 #include "image/image.h"
-#include "pack/pack.h"
 
 /* Scale by integer ratio then place centred on a white canvas. Nearest
  * neighbour keeps a dithered look honest: bilinear on a 1-bit panel mostly
@@ -77,42 +76,37 @@ int gallery_render(const char *path, size_t width, size_t height,
         return -1;
     }
 
+    /* One pipeline for the tree (src/eink): grey buffer in, packed frame out,
+     * with the dither and pack scratch owned by the context. The canvas stays
+     * here because contain-fit is this app's business, not the pipeline's. */
     uint8_t *canvas = malloc(width * height);
-    dither_ctx *d = dither_create(width, height);
-    uint8_t *bin = malloc(width * height);
-    pack_ctx *pk = pack_create(width, height);
-    if (canvas == NULL || d == NULL || bin == NULL || pk == NULL) {
+    eink_frame *pipe = eink_create(width, height);
+    if (canvas == NULL || pipe == NULL) {
         free(canvas);
-        free(bin);
-        dither_free(d);
-        pack_free(pk);
+        eink_free(pipe);
         png_free(&img);
         snprintf(err, errcap, "out of memory");
         return -1;
     }
+    eink_set_dither_mode(pipe, EINK_DITHER_BAYER8);
 
     memset(canvas, 255, width * height); /* white letterbox, like paper */
     place_contain(&img, canvas, width, height);
     png_free(&img);
 
-    /* pack_bits() takes no capacity, so the caller's buffer must be checked
-     * BEFORE the write, not compared afterwards. */
-    const size_t need = pack_size(pk);
+    /* eink_render_gray() packs into the caller's buffer with no capacity to
+     * check against, so the size is verified BEFORE the write. */
+    const size_t need = eink_packed_size(pipe);
     if (frame_bytes < need) {
         free(canvas);
-        free(bin);
-        dither_free(d);
-        pack_free(pk);
+        eink_free(pipe);
         snprintf(err, errcap, "frame buffer too small (%zu, need %zu)",
                  frame_bytes, need);
         return -1;
     }
-    dither_bayer8(d, canvas, bin);
-    const long written = pack_bits(pk, bin, packed_out);
+    const long written = eink_render_gray(pipe, canvas, packed_out);
     free(canvas);
-    free(bin);
-    dither_free(d);
-    pack_free(pk);
+    eink_free(pipe);
     if (written <= 0 || (size_t)written != frame_bytes) {
         snprintf(err, errcap, "pack wrote %ld of %zu bytes", written, frame_bytes);
         return -1;
