@@ -1,84 +1,19 @@
-/* einkdrv_core.c — driver context, SPI transport primitives, timing.
+/* einkdrv_core.c — driver lifecycle and the tunables that shape its policy.
  *
- * The only TU that touches d->ops directly for byte-level I/O: every other
- * file calls einkdrv__cmd/data/block/refresh. That keeps the "DC low = cmd,
- * DC high = data" rule in exactly one place.
+ * What is left here is the session context and the policy knobs that change how
+ * the panel behaves between frames (PLL, per-frame re-arm, ghosting interval).
+ * The byte rule lives in einkdrv_io.c, the drive in einkdrv_refresh.c and the
+ * baseline in einkdrv_display.c.
  */
 
 #define _POSIX_C_SOURCE 200809L
 #include "einkdrv_internal.h"
 
+#include "port/now.h"
+
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
-int einkdrv__cmd(einkdrv *d, uint8_t cmd)
-{
-    if (d->ops.gpio_dc != NULL && d->ops.gpio_dc(d->ops.user, 0) != 0) {
-        return -1;
-    }
-    return d->ops.spi_write(d->ops.user, cmd);
-}
-
-int einkdrv__data(einkdrv *d, uint8_t data)
-{
-    if (d->ops.gpio_dc != NULL && d->ops.gpio_dc(d->ops.user, 1) != 0) {
-        return -1;
-    }
-    return d->ops.spi_write(d->ops.user, data);
-}
-
-int einkdrv__block(einkdrv *d, const uint8_t *buf, size_t n)
-{
-    if (buf == NULL) {
-        return -1;
-    }
-    if (d->ops.gpio_dc != NULL && d->ops.gpio_dc(d->ops.user, 1) != 0) {
-        return -1;
-    }
-    for (size_t i = 0; i < n; ++i) {
-        if (d->ops.spi_write(d->ops.user, buf[i]) != 0) {
-            return -1;
-        }
-    }
-    return 0;
-}
-
-void einkdrv__busy_wait(einkdrv *d)
-{
-    if (d->ops.gpio_busy == NULL) {
-        return;
-    }
-    while (d->ops.gpio_busy(d->ops.user) == 0) {
-        d->ops.delay_ms(d->ops.user, 10);
-    }
-}
-
-long einkdrv__now_ms(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
-}
-
-int einkdrv__refresh(einkdrv *d)
-{
-    if (einkdrv__cmd(d, 0x12) != 0) {
-        return -1;
-    }
-    d->ops.delay_ms(d->ops.user, 1); /* settle delay the SDK uses */
-    einkdrv__busy_wait(d);
-    return 0;
-}
-
-void einkdrv__commit(einkdrv *d, const uint8_t *frame)
-{
-    if (frame != NULL) {
-        memcpy(d->last_frame, frame, EPD_FRAME_BYTES);
-    }
-    memset(d->dirty, 0, EPD_HEIGHT);
-    d->has_frame = 1;
-}
 
 einkdrv *einkdrv_create(const einkdrv_ops *ops)
 {
@@ -108,7 +43,7 @@ einkdrv *einkdrv_create(const einkdrv_ops *ops)
      * cost is the 0xE0/0xE5/0x50 re-arm, ~180 ms on top of the 430 ms drive
      * (612 ms measured per frame). */
     d->rearm = 1;
-    d->last_full_ms = einkdrv__now_ms(); /* create counts as a recent full */
+    d->last_full_ms = now_ms(); /* create counts as a recent full */
     return d;
 }
 

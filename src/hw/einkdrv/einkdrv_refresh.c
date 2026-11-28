@@ -15,6 +15,20 @@
 
 #include <string.h>
 
+/* The refresh books the drive: 0x12 starts it, the settle delay is the one
+ * the SDK uses, and BUSY is the only honest end-of-drive signal. */
+int einkdrv__refresh(einkdrv *d)
+{
+    if (einkdrv__cmd(d, 0x12) != 0) {
+        return -1;
+    }
+    d->ops.delay_ms(d->ops.user, 1); /* settle delay the SDK uses */
+    einkdrv__busy_wait(d);
+    return 0;
+}
+
+
+
 #define WHITE_FRAME_BYTE 0xFF
 
 int einkdrv_white_refresh(einkdrv *d)

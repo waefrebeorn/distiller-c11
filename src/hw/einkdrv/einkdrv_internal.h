@@ -46,7 +46,6 @@ int einkdrv__block(einkdrv *d, const uint8_t *buf, size_t n);
 /* wait while BUSY_N is LOW (active low: L = busy) */
 void einkdrv__busy_wait(einkdrv *d);
 
-long einkdrv__now_ms(void);
 
 /* 0x12 display refresh + the 1 ms settle the SDK uses + BUSY wait */
 int einkdrv__refresh(einkdrv *d);

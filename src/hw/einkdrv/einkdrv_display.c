@@ -18,6 +18,19 @@
 
 #include <string.h>
 
+/* New baseline: the frame just sent is now what the glass holds, and the
+ * dirty map resets because there is nothing left to re-drive. */
+void einkdrv__commit(einkdrv *d, const uint8_t *frame)
+{
+    if (frame != NULL) {
+        memcpy(d->last_frame, frame, EPD_FRAME_BYTES);
+    }
+    memset(d->dirty, 0, EPD_HEIGHT);
+    d->has_frame = 1;
+}
+
+
+
 /* All-black reference, shared by every path that has no baseline yet. v1's
  * pic_display starts from oldData = [0]*12480: the UC8253 drives each pixel
  * from the 0x10 state toward the 0x13 state, so black is the true start. */
