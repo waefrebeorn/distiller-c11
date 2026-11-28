@@ -17,6 +17,7 @@
  */
 #define _POSIX_C_SOURCE 200809L
 
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,6 +29,7 @@
 #include "menu_routes.h"
 #include "menu_http.h"
 #include "menu_state.h"
+#include "tool_time.h"
 #include "ui/registry/registry.h"
 
 #define MAX_ITEMS 16
@@ -45,11 +47,42 @@ static void on_signal(int sig)
     g_stop = 1;
 }
 
-static long now_ms(void)
+typedef struct {
+    int port;
+    menu_state *m;
+} serve_args;
+
+static void *serve_thread(void *arg)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+    serve_args *a = (serve_args *)arg;
+    menu_http_serve(a->port, menu_routes_handle, a->m);
+    return NULL;
+}
+
+/* Idle policy: refresh vitals, and press the 4G quality redraw once per quiet
+ * period. Runs on the main thread while the server owns its own. */
+static void idle_loop(menu_state *m, long idle_quality_ms)
+{
+    long last_quality = tool_now_ms();
+    long last_status = tool_now_ms();
+    while (!g_stop) {
+        struct timespec ts = {.tv_sec = 0, .tv_nsec = 250 * 1000000L};
+        nanosleep(&ts, NULL);
+        if (tool_now_ms() - last_status >= 15000) {
+            if (menu_refresh_status(m)) {
+                menu_apply(m);
+            }
+            last_status = tool_now_ms();
+        }
+        if (idle_quality_ms > 0 && menu_quality_due(m) &&
+            menu_idle_ms(m) >= idle_quality_ms &&
+            tool_now_ms() - last_quality >= idle_quality_ms) {
+            if (menu_quality(m) == 0) {
+                fprintf(stderr, "idle quality refresh done\n");
+            }
+            last_quality = tool_now_ms();
+        }
+    }
 }
 
 int main(int argc, char **argv)
@@ -153,35 +186,20 @@ int main(int argc, char **argv)
         }
     }
 
-    if (idle_quality_ms > 0) {
-        /* Idle policy on this thread: press the quality refresh when the screen
-         * has been quiet, then keep quiet until the next action. */
-        long last_quality = now_ms();
-        long last_status = now_ms();
-        while (!g_stop) {
-            struct timespec ts = {.tv_sec = 0, .tv_nsec = 250 * 1000000L};
-            nanosleep(&ts, NULL);
-            /* Vitals every 15 s; a changed battery or link repaints the header
-             * on the partial path (0.6 s), which is invisible in use. */
-            if (now_ms() - last_status >= 15000) {
-                if (menu_refresh_status(m)) {
-                    menu_apply(m);
-                }
-                last_status = now_ms();
-            }
-            if (menu_quality_due(m) && menu_idle_ms(m) >= idle_quality_ms &&
-                now_ms() - last_quality >= idle_quality_ms) {
-                if (menu_quality(m) == 0) {
-                    fprintf(stderr, "idle quality refresh done\n");
-                }
-                last_quality = now_ms();
-            }
-        }
+    /* The dashboard and the idle policy are both always on: an earlier version
+     * made them alternatives, so a unit started with --idle-quality served
+     * nothing on its port. */
+    serve_args sa = {.port = port, .m = m};
+    pthread_t th;
+    if (pthread_create(&th, NULL, serve_thread, &sa) != 0) {
+        fprintf(stderr, "cannot start the dashboard thread\n");
         menu_close(m);
-        return 0;
+        return 1;
     }
-
-    const int rc = menu_http_serve(port, menu_routes_handle, m); /* blocks */
+    idle_loop(m, idle_quality_ms);
+    /* The server thread sits in accept(): joining it would hang shutdown until
+     * systemd's SIGKILL. Detach and let process exit take it. */
+    pthread_detach(th);
     menu_close(m);
-    return rc == 0 ? 0 : 1;
+    return 0;
 }

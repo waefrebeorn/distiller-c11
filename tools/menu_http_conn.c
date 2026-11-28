@@ -76,6 +76,28 @@ static char *read_request(int fd, char *buf, size_t cap)
     return path;
 }
 
+/* /app/<n> is the dashboard's tap-to-launch: same handler, prefixed name. */
+static void handle_app(menu_http_conn *c, const char *path)
+{
+    char name[NAME_MAX];
+    const char *num = path + 5; /* past "/app/" */
+    size_t n = 0;
+    while (num[n] >= '0' && num[n] <= '9' && n < 8) {
+        n++;
+    }
+    if (n == 0 || n > 6) {
+        respond(c->fd, 400, "text/plain", "no app index");
+        return;
+    }
+    snprintf(name, sizeof(name), "app%.*s", (int)n, num);
+    menu_req req = {.btn = name, .out = NULL, .cap = 0};
+    if (c->fn(c->ud, &req) == 0) {
+        respond(c->fd, 200, "text/plain", "ok");
+    } else {
+        respond(c->fd, 400, "text/plain", "rejected");
+    }
+}
+
 static void handle_button(menu_http_conn *c, const char *path)
 {
     char name[NAME_MAX];
@@ -117,6 +139,8 @@ void *menu_http_conn_main(void *arg)
         respond(c->fd, 400, "text/plain", "bad request");
     } else if (strncmp(path, "/btn/", 5) == 0) {
         handle_button(c, path);
+    } else if (strncmp(path, "/app/", 5) == 0) {
+        handle_app(c, path);
     } else if (strncmp(path, "/status", 7) == 0) {
         handle_status(c);
     } else {

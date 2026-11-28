@@ -105,6 +105,21 @@ int menu_move(menu_state *m, int dir)
     return sel;
 }
 
+size_t menu_select(menu_state *m, size_t index)
+{
+    if (m == NULL) {
+        return 0;
+    }
+    pthread_mutex_lock(&m->lock);
+    if (index < m->count) {
+        m->selected = index;
+    }
+    const size_t sel = m->selected;
+    m->last_action_ms = menu_now_ms();
+    pthread_mutex_unlock(&m->lock);
+    return sel;
+}
+
 size_t menu_selected(const menu_state *m) { return m ? m->selected : 0; }
 size_t menu_count(const menu_state *m) { return m ? m->count : 0; }
 

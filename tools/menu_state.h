@@ -24,6 +24,9 @@ void menu_close(menu_state *m);
  * Returns the new index, or -1 on a dead session. */
 int menu_move(menu_state *m, int dir);
 
+/* Jump straight to `index` (clamped to the menu). Returns the selection set. */
+size_t menu_select(menu_state *m, size_t index);
+
 size_t menu_selected(const menu_state *m);
 size_t menu_count(const menu_state *m);
 const char *menu_label(const menu_state *m, size_t i);

@@ -10,6 +10,7 @@
 #include "menu_routes.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "menu_buttons.h"
@@ -68,6 +69,25 @@ int menu_routes_handle(void *ud, menu_req *r)
         }
         fprintf(stderr, "launch %s -> %d\n", menu_label(m, menu_selected(m)), rc);
         return rc >= 0 ? 0 : -1;
+    } else if (strncmp(r->btn, "app", 3) == 0) {
+        /* Tap-to-launch from the dashboard: pick the row, then run it. */
+        const int idx = atoi(r->btn + 3);
+        if (idx < 0) {
+            return -1;
+        }
+        menu_select(m, (size_t)idx);
+        if (!menu_selected_launchable(m)) {
+            return -1;
+        }
+        if (g_buttons_on) {
+            menu_buttons_stop();
+        }
+        const int lrc = menu_launch_selected(m);
+        if (g_buttons_on) {
+            g_buttons_on = (menu_buttons_start(g_buttons_dev, 9600, menu_routes_on_key, m) == 0);
+        }
+        fprintf(stderr, "launch %s -> %d\n", menu_label(m, menu_selected(m)), lrc);
+        return lrc >= 0 ? 0 : -1;
     } else if (strcmp(r->btn, "back") == 0) {
         moved = 1;
     } else {
