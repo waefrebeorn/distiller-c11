@@ -17,6 +17,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "apps/gallery/gallery_paint.h"
 #include "apps/gallery/gallery_view.h"
 #include "hw/einkdrv/einkdrv.h"
 #include "hw/einkdrv/einkdrv_pi.h"
@@ -55,38 +56,6 @@ static long now_s(void)
     return ts.tv_sec;
 }
 
-/* PBM (P4) of exactly the bytes the glass was given, for host-side checking. */
-static void save_pbm(const char *path, const uint8_t *frame)
-{
-    FILE *out = fopen(path, "wb");
-    if (out == NULL) {
-        return;
-    }
-    fprintf(out, "P4\n%u %u\n", (unsigned)EPD_WIDTH, (unsigned)EPD_HEIGHT);
-    fwrite(frame, 1, EPD_FRAME_BYTES, out);
-    fclose(out);
-}
-
-/* First paint, by the waveform the caller asked for. */
-static int first_paint(const uint8_t *frame, gallery_wave wave)
-{
-    switch (wave) {
-    case GALLERY_WAVE_BOOT:
-        if (einkdrv_pi_boot() != 0) {
-            return -1;
-        }
-        return einkdrv_pi_display_partial(frame);
-    case GALLERY_WAVE_4G:
-        return einkdrv_pi_refresh_quality(frame);
-    case GALLERY_WAVE_FAST:
-    default:
-        if (einkdrv_pi_init_fast() != 0) {
-            return -1;
-        }
-        return einkdrv_pi_display(frame);
-    }
-}
-
 int gallery_session(const gallery_list *list, const gallery_opts *o)
 {
     if (list == NULL || o == NULL || list->count == 0) {
@@ -118,7 +87,7 @@ int gallery_session(const gallery_list *list, const gallery_opts *o)
         free(frame);
         return 2;
     }
-    if (show && first_paint(frame, o->wave) != 0) {
+    if (show && gallery_first_paint(frame, o->wave) != 0) {
         fprintf(stderr, "gallery: first paint failed\n");
         einkdrv_pi_close();
         free(frame);
@@ -128,7 +97,7 @@ int gallery_session(const gallery_list *list, const gallery_opts *o)
             gallery_basename(list->paths[sel]));
 
     if (o->save_path != NULL) {
-        save_pbm(o->save_path, frame);
+        gallery_save_pbm(o->save_path, frame);
     }
     if (o->shot >= 0 || !show) { /* one frame, no input loop */
         if (show) {

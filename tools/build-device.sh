@@ -9,7 +9,7 @@ OUT=${1:-build}
 mkdir -p "$OUT"
 
 CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/gui/gui_header.c src/ui/gui/gui_status.c src/ui/gui/gui_pi.c
-      src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c
+      src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c src/compose/compose_bitmap.c
       src/dither/dither.c src/pack/pack.c src/image/image.c src/apps/gallery/png_chunk.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c
       src/eink/eink.c src/eink/eink_pi.c
       src/ui/registry/registry_load.c src/ui/registry/registry_app.c src/ui/registry/registry_json.c src/ui/registry/registry_query.c
@@ -28,7 +28,7 @@ gcc $CFLAGS -shared -fPIC -o "$OUT/libeink_c11.so" tools/menu_state.c tools/menu
 
 gcc $CFLAGS -o "$OUT/gallery" \
     src/apps/gallery/gallery_main.c \
-    src/apps/gallery/gallery_session.c \
+    src/apps/gallery/gallery_session.c src/apps/gallery/gallery_paint.c \
     src/apps/gallery/gallery_options.c \
     src/apps/gallery/gallery_view.c \
     src/apps/gallery/gallery_scan.c \
