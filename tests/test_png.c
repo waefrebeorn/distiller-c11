@@ -117,6 +117,31 @@ static void test_decode(void)
           "non-png rejected");
     CHECK(png_decode_gray(TEST_PNG, 20, &img) == PNG_ERR_TRUNCATED,
           "truncated png rejected");
+
+    /* Container-level refusals (png_chunk.c): a corrupted IDAT payload must
+     * fail its CRC rather than decode to noise, and a variant we do not handle
+     * must say so instead of being half-decoded. */
+    unsigned char corrupt[sizeof(TEST_PNG)];
+    memcpy(corrupt, TEST_PNG, sizeof(TEST_PNG));
+    corrupt[sizeof(TEST_PNG) - 20] ^= 0xFF; /* inside the IDAT payload */
+    CHECK(png_decode_gray(corrupt, sizeof(corrupt), &img) == PNG_ERR_CRC,
+          "corrupted idat is caught by crc");
+
+    unsigned char deep[sizeof(TEST_PNG)];
+    memcpy(deep, TEST_PNG, sizeof(TEST_PNG));
+    deep[24] = 16; /* IHDR bit depth: 16-bit is out of scope */
+    CHECK(png_decode_gray(deep, sizeof(deep), &img) == PNG_ERR_UNSUPPORTED,
+          "16-bit png refused by code");
+
+    unsigned char interlaced[sizeof(TEST_PNG)];
+    memcpy(interlaced, TEST_PNG, sizeof(TEST_PNG));
+    interlaced[28] = 1; /* IHDR interlace method */
+    CHECK(png_decode_gray(interlaced, sizeof(interlaced), &img) == PNG_ERR_UNSUPPORTED,
+          "interlaced png refused by code");
+
+    /* A PNG with no IDAT at all is truncated, not an empty image. */
+    CHECK(png_decode_gray(TEST_PNG, 33, &img) == PNG_ERR_TRUNCATED,
+          "png without idat rejected");
 }
 
 int main(void)
