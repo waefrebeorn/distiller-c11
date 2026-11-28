@@ -17,6 +17,8 @@
 
 #include "registry_internal.h"
 
+#include "io/file_read.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -120,26 +122,14 @@ registry *registry_load_file(const char *path)
     if (path == NULL) {
         return NULL;
     }
-    FILE *f = fopen(path, "rb");
-    if (f == NULL) {
+    /* 1 MiB ceiling: the real registry is 2.3 KB, and a runaway file here would
+     * be parsed as JSON until it failed somewhere far less obvious. */
+    uint8_t *buf = NULL;
+    size_t len = 0;
+    if (file_read_all(path, 1u << 20, &buf, &len, NULL, 0) != 0) {
         return NULL;
     }
-    fseek(f, 0, SEEK_END);
-    long sz = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (sz <= 0 || sz > (1L << 20)) { /* 1 MiB ceiling */
-        fclose(f);
-        return NULL;
-    }
-    char *buf = malloc((size_t)sz + 1);
-    if (buf == NULL) {
-        fclose(f);
-        return NULL;
-    }
-    size_t rd = fread(buf, 1, (size_t)sz, f);
-    fclose(f);
-    buf[rd] = '\0';
-    registry *r = registry_load(buf);
+    registry *r = registry_load((const char *)buf);
     free(buf);
     return r;
 }

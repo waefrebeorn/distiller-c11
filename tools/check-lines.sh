@@ -1,11 +1,19 @@
 #!/bin/sh
-# check-lines.sh — keep the tree free of monolithic translation units.
+# check-lines.sh — keep the tree free of monolithic files, sources and headers.
 #
 # "No monoliths" is a rule that decays unless something checks it: a file grows
 # by ten lines a commit and nobody notices until it is 400 lines and merges two
-# responsibilities. This fails the build when a .c file crosses the budget.
+# responsibilities. This fails the build when a file crosses its budget.
 #
-#   tools/check-lines.sh [max]      default 160 lines
+#   tools/check-lines.sh [max]        default 160 lines per .c
+#   HMAX=100 tools/check-lines.sh     header budget (default 150)
+#
+# Headers are checked by two measures, because "no god headers" is about both
+# size and reach: a header over the line budget has become a module, and one that
+# pulls in more than eight other headers is the include-everything header that
+# makes every TU depend on everything. The include count is the real rule; the
+# line budget is a backstop and is looser, because a public API header carries
+# prose on purpose (einkdrv.h is 134 lines of contract and 2 includes).
 #
 # Allowlisted on purpose, not by accident:
 #   src/codec/wubu_inflate.c      vendored from WuBuOS, upstream is the truth;
@@ -18,6 +26,8 @@
 set -u
 
 MAX=${1:-160}
+HMAX=${HMAX:-150}
+HINC_MAX=${HINC_MAX:-8}
 ALLOW="src/codec/wubu_inflate.c
 src/neon/neon_dot_q4k_q8k.c"
 
@@ -29,6 +39,7 @@ is_allowed() {
 }
 
 over=0
+hind=0
 largest=0
 largest_name=""
 
@@ -45,6 +56,16 @@ for f in $(find src tools -name '*.c' | sort); do
     fi
 done
 
-printf 'files: %s  budget: %d  over: %d  largest: %d (%s)\n' \
-    "$(find src tools -name '*.c' | wc -l)" "$MAX" "$over" "$largest" "$largest_name"
-[ "$over" -eq 0 ]
+for f in $(find src tools -name '*.h' | sort); do
+    hn=$(wc -l < "$f")
+    hinc=$(grep -c '^#include' "$f" 2>/dev/null || true)
+    [ -z "$hinc" ] && hinc=0
+    if [ "$hn" -gt "$HMAX" ] || [ "$hinc" -gt "$HINC_MAX" ]; then
+        printf 'HEADER %4d lines, %2d includes  %s\n' "$hn" "$hinc" "$f"
+        hind=$((hind + 1))
+    fi
+done
+
+printf 'files: %s  budget: %d  over: %d  largest: %d (%s)  headers flagged: %d\n' \
+    "$(find src tools -name '*.c' | wc -l)" "$MAX" "$over" "$largest" "$largest_name" "$hind"
+[ "$over" -eq 0 ] && [ "$hind" -eq 0 ]

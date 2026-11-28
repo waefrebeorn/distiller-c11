@@ -11,7 +11,7 @@ mkdir -p "$OUT"
 CC=${CC:-gcc}
 BASE="-std=c11 -O2 -Wall -Wextra -Isrc -Isrc/neon -Itools"
 
-CORE="src/dither/dither.c src/pack/pack.c src/image/image.c src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c src/compose/compose_bitmap.c"
+CORE="src/io/file_read.c src/dither/dither.c src/pack/pack.c src/image/image.c src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c src/compose/compose_bitmap.c"
 CORE="$CORE src/eink/eink.c src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/gui/gui_header.c src/ui/gui/gui_status.c src/ui/registry/registry_json.c src/ui/registry/registry_load.c src/ui/registry/registry_app.c src/ui/registry/registry_query.c"
 CORE="$CORE src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_setup.c src/hw/einkdrv/einkdrv_display.c src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c src/ai/ai.c"
 
@@ -54,6 +54,7 @@ for t in test_pack test_dither test_image test_compose test_eink test_gui \
   if [ -f "tests/$t.c" ]; then run "$t" "tests/$t.c"; fi
 done
 
+[ -f tests/test_file_read.c ] && run_opt test_file_read tests/test_file_read.c
 [ -f tests/test_tool_opts.c ] && run_opt test_tool_opts tests/test_tool_opts.c tools/panel_menu_opts.c tools/dump_frame_opts.c
 [ -f tests/test_menu_config.c ] && run_opt test_menu_config tests/test_menu_config.c tools/menu_config.c
 [ -f tests/test_gallery.c ] && run_opt test_gallery tests/test_gallery.c src/apps/gallery/gallery_options.c src/apps/gallery/gallery_scan.c src/apps/gallery/gallery_view.c src/apps/gallery/png_chunk.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c

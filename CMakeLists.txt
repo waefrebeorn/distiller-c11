@@ -14,7 +14,7 @@ add_compile_options(-Wall -Wextra)
 # --- library: all modules as one static lib (each module still
 #     self-contained; this is just the link unit) ---
 add_library(distiller_c11 STATIC
-  src/dither/dither.c
+  src/io/file_read.c src/dither/dither.c
   src/pack/pack.c
   src/image/image.c src/apps/gallery/png_chunk.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c
   src/compose/compose_core.c

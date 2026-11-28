@@ -15,44 +15,10 @@
 #include <string.h>
 
 #include "apps/gallery/png_decode.h"
+#include "io/file_read.h"
 #include "dither/dither.h"
 #include "image/image.h"
 #include "pack/pack.h"
-
-static int read_file(const char *path, uint8_t **out, size_t *out_len)
-{
-    FILE *f = fopen(path, "rb");
-    if (f == NULL) {
-        return -1;
-    }
-    if (fseek(f, 0, SEEK_END) != 0) {
-        fclose(f);
-        return -1;
-    }
-    const long sz = ftell(f);
-    if (sz <= 0 || sz > (16L << 20)) {
-        fclose(f);
-        return -1;
-    }
-    if (fseek(f, 0, SEEK_SET) != 0) {
-        fclose(f);
-        return -1;
-    }
-    uint8_t *buf = malloc((size_t)sz);
-    if (buf == NULL) {
-        fclose(f);
-        return -1;
-    }
-    if (fread(buf, 1, (size_t)sz, f) != (size_t)sz) {
-        free(buf);
-        fclose(f);
-        return -1;
-    }
-    fclose(f);
-    *out = buf;
-    *out_len = (size_t)sz;
-    return 0;
-}
 
 /* Scale by integer ratio then place centred on a white canvas. Nearest
  * neighbour keeps a dithered look honest: bilinear on a 1-bit panel mostly
@@ -98,8 +64,9 @@ int gallery_render(const char *path, size_t width, size_t height,
     }
     uint8_t *data = NULL;
     size_t len = 0;
-    if (read_file(path, &data, &len) != 0) {
-        snprintf(err, errcap, "cannot read %s", path);
+    /* 16 MiB ceiling: a dithered photo of any sane size fits; a mislabelled
+     * archive does not. */
+    if (file_read_all(path, 16u << 20, &data, &len, err, errcap) != 0) {
         return -1;
     }
     png_image img;
