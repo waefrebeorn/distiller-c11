@@ -19,6 +19,7 @@
 
 #include "apps/gallery/gallery_paint.h"
 #include "apps/gallery/gallery_view.h"
+#include "port/now.h"
 #include "hw/einkdrv/einkdrv.h"
 #include "hw/einkdrv/einkdrv_pi.h"
 #include "hw/sam/sam.h"
@@ -47,13 +48,6 @@ static void on_info(sam *s, const char *line, void *user)
     (void)s;
     (void)line;
     (void)user;
-}
-
-static long now_s(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ts.tv_sec;
 }
 
 int gallery_session(const gallery_list *list, const gallery_opts *o)

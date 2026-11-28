@@ -20,15 +20,9 @@
 #include <time.h>
 
 #include "badapple_frames.h"
+#include "port/now.h"
 #include "hw/einkdrv/einkdrv.h"
 #include "hw/einkdrv/einkdrv_pi.h"
-
-static long now_ms(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
-}
 
 int main(int argc, char **argv)
 {

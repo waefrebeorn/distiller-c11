@@ -16,6 +16,7 @@
 #include <time.h>
 
 #include "hw/einkdrv/einkdrv.h"
+#include "port/now.h"
 #include "ui/gui/gui.h"
 
 #define MENU_MAX_ITEMS 16
@@ -44,11 +45,6 @@ struct menu_state {
  * session lock; the panel must already be open. Logs and falls back to a boot. */
 int menu_repaint_after_launch(menu_state *m);
 
-static inline long menu_now_ms(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
-}
+static inline long menu_now_ms(void) { return now_ms(); }
 
 #endif /* MENU_STATE_INTERNAL_H */
