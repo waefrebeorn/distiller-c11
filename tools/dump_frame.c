@@ -115,6 +115,20 @@ int main(int argc, char **argv)
         }
     }
 
+    size_t olen = strlen(out_path);
+    if (olen > 4 && strcmp(out_path + olen - 4, ".bin") == 0) {
+        FILE *bf = fopen(out_path, "wb");
+        if (bf != NULL) {
+            fwrite(packed, 1, psz, bf);
+            fclose(bf);
+            printf("wrote %s (%zu packed bytes)\n", out_path, psz);
+        }
+        free(packed);
+        free(gray);
+        pack_free(p);
+        gui_shell_free(g);
+        return 0;
+    }
     FILE *f = fopen(out_path, "wb");
     if (f == NULL) {
         fprintf(stderr, "cannot open %s\n", out_path);

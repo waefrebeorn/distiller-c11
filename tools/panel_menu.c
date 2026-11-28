@@ -77,6 +77,7 @@ int main(int argc, char **argv)
     int probe = 0;
     int boot = 0;
     int rearm = 0;
+    int quality = 0;
     int repeat = 1;
     long dwell = 700;
     const char *labels[MAX_ITEMS];
@@ -98,6 +99,8 @@ int main(int argc, char **argv)
             probe = 1;
         } else if (!only_labels && strcmp(argv[i], "--boot") == 0) {
             boot = 1;
+        } else if (!only_labels && strcmp(argv[i], "--quality") == 0) {
+            quality = 1;
         } else if (!only_labels && strcmp(argv[i], "--rearm") == 0) {
             rearm = 1;
 
@@ -191,6 +194,20 @@ int main(int argc, char **argv)
             if (einkdrv_pi_display(packed) != 0) { rc = 2; break; }
             printf("%-10s -> display %ld ms\n", seq[k].name, now_ms() - t0);
             fflush(stdout);
+        }
+    } else if (quality) {
+        /* Partial-only residue first (if a base exists), then the 4G redraw of
+         * the same content: the "full" half of the refresh trade. */
+        if (render(items, n, sel, packed) != 0) {
+            rc = 2;
+        } else {
+            const long t0 = now_ms();
+            if (einkdrv_pi_refresh_quality(packed) != 0) {
+                fprintf(stderr, "quality refresh failed\n");
+                rc = 2;
+            } else {
+                printf("quality refresh (%s): %ld ms\n", labels[sel], now_ms() - t0);
+            }
         }
     } else if (!sweep) {
         int disp;

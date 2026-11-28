@@ -128,6 +128,11 @@ int einkdrv_pi_set_full_interval(int interval)
     return g_drv ? einkdrv_set_full_interval(g_drv, interval) : -1;
 }
 
+int einkdrv_pi_refresh_quality(const uint8_t *frame)
+{
+    return g_drv ? einkdrv_refresh_quality(g_drv, frame) : -1;
+}
+
 int einkdrv_pi_white_refresh(void)
 {
     return g_drv ? einkdrv_white_refresh(g_drv) : -1;

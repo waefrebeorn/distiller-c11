@@ -106,6 +106,13 @@ int einkdrv_display_window(einkdrv *d, const uint8_t *frame,
  * and after navigation transitions. Returns 0 on success. */
 int einkdrv_white_refresh(einkdrv *d);
 
+/* Quality refresh: redraw `frame` on the 4G waveform, then switch back to the
+ * partial waveform. The "full" half of the trade — it restores contrast and
+ * clears residue that repeated partial drives leave behind, WITHOUT flashing
+ * the content away the way a white refresh does. ~6.5 s, so call it on idle,
+ * on app entry, or every N interactions; never mid-scroll. */
+int einkdrv_refresh_quality(einkdrv *d, const uint8_t *frame);
+
 /* Clear a region (rectangle) to white without touching the rest of the
  * frame (the "white frame as regions" technique). x0,y0 top-left, w,h size.
  * Returns 0 on success. */

@@ -218,6 +218,23 @@ int einkdrv_white_refresh(einkdrv *d)
     return 0;
 }
 
+int einkdrv_refresh_quality(einkdrv *d, const uint8_t *frame)
+{
+    if (d == NULL || frame == NULL) {
+        return -1;
+    }
+    /* 4G first: the long scan is what actually reaches full black and full
+     * white, so this is where contrast comes back from. */
+    if (einkdrv_init(d) != 0) {
+        return -1;
+    }
+    if (einkdrv_display(d, frame) != 0) {
+        return -1;
+    }
+    /* Back to the interactive waveform, or the next frames cost 5.7 s. */
+    return einkdrv_init_fast(d);
+}
+
 int einkdrv_clear_region(einkdrv *d, int x0, int y0, int w, int h)
 {
     if (d == NULL) {

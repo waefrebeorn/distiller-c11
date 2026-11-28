@@ -50,6 +50,9 @@ int einkdrv_pi_set_rearm(int enabled);
 /* Force a full refresh every N partials (ghosting hygiene). 0 disables. */
 int einkdrv_pi_set_full_interval(int interval);
 
+/* Redraw the current frame on the 4G waveform (contrast/residue reset). */
+int einkdrv_pi_refresh_quality(const uint8_t *frame);
+
 /* Drive the whole panel white and reset the partial baseline. */
 int einkdrv_pi_white_refresh(void);
 
