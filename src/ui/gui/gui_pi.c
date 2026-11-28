@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "hw/einkdrv/einkdrv.h" /* EPD_WIDTH/HEIGHT/FRAME_BYTES: one source of panel geometry */
 #include "gui.h"
 
 #define GUI_PI_MAX_ITEMS 16
@@ -26,7 +27,7 @@
 
 unsigned gui_pi_frame_bytes(void)
 {
-    return (unsigned)(((240u + 7u) / 8u) * 416u); /* 12480 */
+    return (unsigned)EPD_FRAME_BYTES;
 }
 
 int gui_pi_menu_frame(const char *labels, unsigned count, unsigned selected,
@@ -60,7 +61,7 @@ int gui_pi_menu_frame(const char *labels, unsigned count, unsigned selected,
         return -1; /* fewer labels than advertised */
     }
 
-    gui_shell *g = gui_shell_create(240, 416);
+    gui_shell *g = gui_shell_create(EPD_WIDTH, EPD_HEIGHT);
     if (g == NULL) {
         return -1;
     }

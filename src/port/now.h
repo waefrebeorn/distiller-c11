@@ -41,4 +41,14 @@ static inline void sleep_ms(long ms)
     nanosleep(&ts, NULL);
 }
 
+
+/* Seconds as a double, for the benchmarks: they print intervals and a coarse
+ * integer clock would round their whole measurement. */
+static inline double now_sec(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+}
+
 #endif /* PORT_NOW_H */

@@ -1,18 +1,13 @@
 /* bench_both.c — compare bayer8 / FS / full pipeline in C11. */
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
+
+#include "port/now.h"
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include "eink/eink.h"
 #include "dither/dither.h"
-
-static double now_sec(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
-}
 
 int main(void)
 {
