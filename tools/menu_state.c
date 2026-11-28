@@ -20,6 +20,7 @@
 #include "hw/einkdrv/einkdrv.h"
 #include "hw/einkdrv/einkdrv_pi.h"
 #include "ui/gui/gui.h"
+#include "ui/gui/gui_status.h"
 
 #define MENU_MAX_ITEMS 16
 #define MENU_LABEL_MAX 48
@@ -32,6 +33,8 @@ struct menu_state {
     char cmd_prefix[64]; /* "examples/" — where bare script names live */
     char python[256];
     int launch_timeout_ms;
+    int battery_pct; /* -1 unknown */
+    int wifi_ok;
     size_t count;
     size_t selected;
     uint8_t frame[EPD_FRAME_BYTES]; /* what is on the glass */
@@ -57,6 +60,8 @@ menu_state *menu_open(const char *const *labels, size_t count, size_t selected)
     if (m == NULL) {
         return NULL;
     }
+    m->battery_pct = -1;
+    m->wifi_ok = -1;
     pthread_mutex_init(&m->lock, NULL);
     m->count = count;
     m->selected = (selected < count) ? selected : 0;
@@ -96,6 +101,7 @@ static int render_locked(menu_state *m)
     if (g == NULL) {
         return -1;
     }
+    gui_shell_set_status(g, m->battery_pct, m->wifi_ok);
     if (gui_shell_set_menu(g, m->items, m->count) != 0) {
         gui_shell_free(g);
         return -1;
@@ -172,6 +178,23 @@ int menu_quality(menu_state *m)
     }
     pthread_mutex_unlock(&m->lock);
     return rc;
+}
+
+int menu_refresh_status(menu_state *m)
+{
+    if (m == NULL) {
+        return 0;
+    }
+    gui_status st;
+    if (gui_status_probe(&st) != 0) {
+        return 0;
+    }
+    pthread_mutex_lock(&m->lock);
+    const int changed = (st.battery_pct != m->battery_pct) || (st.wifi != m->wifi_ok);
+    m->battery_pct = st.battery_pct;
+    m->wifi_ok = st.wifi;
+    pthread_mutex_unlock(&m->lock);
+    return changed;
 }
 
 int menu_quality_due(const menu_state *m)

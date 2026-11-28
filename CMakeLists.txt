@@ -19,6 +19,7 @@ add_library(distiller_c11 STATIC
   src/image/image.c
   src/compose/compose_core.c
   src/compose/compose_text.c
+  src/compose/compose_font.c
   src/compose/compose_draw.c
   src/eink/eink.c
   src/hw/sam/sam.c
@@ -36,7 +37,7 @@ add_library(distiller_c11 STATIC
   src/ui/registry/registry_load.c
   src/ui/registry/registry_query.c
   src/ui/gui/gui_core.c
-  src/ui/gui/gui_render.c
+  src/ui/gui/gui_render.c src/ui/gui/gui_status.c
   src/ui/gui/gui_pi.c
   src/ai/ai.c
 )

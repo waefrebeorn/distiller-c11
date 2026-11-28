@@ -33,6 +33,11 @@ typedef struct gui_menu_item {
     int selected;
 } gui_menu_item;
 
+/* Header vitals: battery percent and link state, -1 when unknown. The shell
+ * draws a gauge only for values it was given, so an unreadable battery leaves a
+ * blank space instead of a lie. */
+void gui_shell_set_status(gui_shell *g, int battery_pct, int wifi_ok);
+
 /* Create the shell for a 240x416 display. */
 gui_shell *gui_shell_create(size_t width, size_t height);
 

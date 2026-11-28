@@ -38,4 +38,8 @@ static inline void compose_put(canvas *ctx, size_t x, size_t y)
     }
 }
 
+/* Draw one glyph at (x,y) scaled by `scale` (compose_font.c). */
+void compose_blit_glyph(canvas *ctx, unsigned char ch, size_t x, size_t y,
+                        unsigned scale);
+
 #endif /* COMPOSE_INTERNAL_H */

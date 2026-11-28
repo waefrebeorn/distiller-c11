@@ -223,9 +223,18 @@ int main(int argc, char **argv)
         /* Idle policy on this thread: press the quality refresh when the screen
          * has been quiet, then keep quiet until the next action. */
         long last_quality = now_ms();
+        long last_status = now_ms();
         while (!g_stop) {
             struct timespec ts = {.tv_sec = 0, .tv_nsec = 250 * 1000000L};
             nanosleep(&ts, NULL);
+            /* Vitals every 15 s; a changed battery or link repaints the header
+             * on the partial path (0.6 s), which is invisible in use. */
+            if (now_ms() - last_status >= 15000) {
+                if (menu_refresh_status(m)) {
+                    menu_apply(m);
+                }
+                last_status = now_ms();
+            }
             if (menu_quality_due(m) && menu_idle_ms(m) >= idle_quality_ms &&
                 now_ms() - last_quality >= idle_quality_ms) {
                 if (menu_quality(m) == 0) {

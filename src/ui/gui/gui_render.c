@@ -105,15 +105,40 @@ int gui_shell_render(gui_shell *g, uint8_t *packed_out)
     gui_layout l;
     gui_layout_for(g, g->count, &l);
 
-    /* Header: title + link glyph, then a rule under it. */
+    /* Header: title + vitals, then a rule under it. */
     canvas_set_pen(c, 0);
     canvas_draw_text_bold(c, "DISTILLER", l.margin + 2, l.header_y,
                           (unsigned)l.header_scale);
-    canvas_draw_icon(c, gui_icon_wifi,
-                     (g->width > l.margin + GUI_ICON_W)
-                         ? g->width - l.margin - GUI_ICON_W
-                         : l.margin,
-                     l.header_y, GUI_ICON_W, GUI_ICON_H);
+    /* Link icon, then the battery gauge to its right. Both stay right-aligned
+     * and both are skipped when their value is unknown. */
+    const size_t bat_w = 22, bat_h = 10;
+    size_t cursor = g->width > l.margin ? g->width - l.margin : l.margin;
+    if (g->battery_pct >= 0) {
+        const size_t bat_x = (cursor > bat_w) ? cursor - bat_w : l.margin;
+        const int pct = g->battery_pct > 100 ? 100 : g->battery_pct;
+        canvas_rect(c, bat_x, l.header_y + 2, bat_w - 2, bat_h, 1);
+        const size_t inner = (bat_w - 6) * (size_t)pct / 100;
+        if (inner > 0) {
+            canvas_fill_rect(c, bat_x + 2, l.header_y + 4, inner, bat_h - 4);
+        }
+        canvas_fill_rect(c, bat_x + bat_w - 2, l.header_y + 5, 2, bat_h - 6); /* nub */
+        cursor = bat_x;
+    }
+    if (g->wifi_ok != 0) { /* -1 unknown: show the icon, no claim either way */
+        const size_t icon_x = (cursor > GUI_ICON_W + 2) ? cursor - GUI_ICON_W - 4
+                                                        : l.margin;
+        canvas_draw_icon(c, gui_icon_wifi, icon_x, l.header_y, GUI_ICON_W, GUI_ICON_H);
+    } else {
+        /* Link down: the same icon with a slash through it. */
+        const size_t icon_x = (cursor > GUI_ICON_W + 2) ? cursor - GUI_ICON_W - 4
+                                                        : l.margin;
+        canvas_draw_icon(c, gui_icon_wifi, icon_x, l.header_y, GUI_ICON_W, GUI_ICON_H);
+        for (size_t d = 0; d < GUI_ICON_H; ++d) {
+            canvas_set_pen(c, 255);
+            canvas_vline(c, icon_x + d, l.header_y + d, 1, 1);
+        }
+        canvas_set_pen(c, 0);
+    }
     canvas_hline(c, l.margin, l.rule_y,
                  (g->width > 2 * l.margin) ? g->width - 2 * l.margin : g->width,
                  l.rule_t);

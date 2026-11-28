@@ -18,6 +18,8 @@ struct gui_shell {
     size_t count;
     size_t selected;
     uint8_t last_button;
+    int battery_pct; /* -1 unknown */
+    int wifi_ok;     /* -1 unknown */
 };
 
 typedef struct gui_layout {

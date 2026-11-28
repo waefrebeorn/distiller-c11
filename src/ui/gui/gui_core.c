@@ -16,7 +16,18 @@ gui_shell *gui_shell_create(size_t width, size_t height)
     }
     g->width = width;
     g->height = height;
+    g->battery_pct = -1;
+    g->wifi_ok = -1;
     return g;
+}
+
+void gui_shell_set_status(gui_shell *g, int battery_pct, int wifi_ok)
+{
+    if (g == NULL) {
+        return;
+    }
+    g->battery_pct = battery_pct;
+    g->wifi_ok = wifi_ok;
 }
 
 void gui_shell_free(gui_shell *g)

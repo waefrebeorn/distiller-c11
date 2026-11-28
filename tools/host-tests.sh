@@ -11,8 +11,8 @@ mkdir -p "$OUT"
 CC=${CC:-gcc}
 BASE="-std=c11 -O2 -Wall -Wextra -Isrc -Isrc/neon"
 
-CORE="src/dither/dither.c src/pack/pack.c src/image/image.c src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_draw.c"
-CORE="$CORE src/eink/eink.c src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/registry/registry_json.c src/ui/registry/registry_load.c src/ui/registry/registry_query.c"
+CORE="src/dither/dither.c src/pack/pack.c src/image/image.c src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c"
+CORE="$CORE src/eink/eink.c src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_status.c src/ui/registry/registry_json.c src/ui/registry/registry_load.c src/ui/registry/registry_query.c"
 CORE="$CORE src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_display.c src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c src/ai/ai.c"
 
 run() {

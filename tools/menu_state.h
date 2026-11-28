@@ -48,6 +48,10 @@ int menu_launch_selected(menu_state *m);
 /* 1 when the selected row has an app behind it. */
 int menu_selected_launchable(const menu_state *m);
 
+/* Re-read battery/link from sysfs. Returns 1 when a drawn value changed, so the
+ * caller can repaint; 0 otherwise (including "no sysfs here"). */
+int menu_refresh_status(menu_state *m);
+
 /* 1 when a partial drive has happened since the last quality refresh, i.e. the
  * screen has residue waiting to be cleaned. Lets the idle policy fire ONCE per
  * quiet period instead of every poll. */
