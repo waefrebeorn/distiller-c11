@@ -9,9 +9,14 @@
  *   gallery_first_paint()  the first frame, on the waveform the caller chose
  *   gallery_save_pbm()     write exactly those bytes as P4 for host checking
  *
- * The waveform choice is not cosmetic: 1-bit content painted from a black
- * baseline on the 4G LUT reaches white ~50 instead of ~76, which reads on the
- * device as a grey page (see the eink drive-truth reference).
+ * The waveform choice is about cost and baseline, not about the 4G LUT being
+ * weak. Measured against v1's own driver on the same split image (left black,
+ * right white), the two are equivalent on white and ours is darker on black:
+ *   v1   4G path   black 42.8  white 58.7
+ *   ours 4G path   black 33.5  white 58.5
+ * (identical camera, crop and exposure). So 1-bit content is driven on the
+ * partial waveform for speed (~0.6 s vs ~6 s), and the 4G LUT is used for the
+ * slate and for grey work.
  */
 
 #include <stddef.h>

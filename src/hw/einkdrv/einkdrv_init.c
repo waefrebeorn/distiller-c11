@@ -10,10 +10,12 @@
  *                        load. The interactive path (~0.43 s), same as v1's
  *                        epd_init_part -> pic_display.
  *
- * A cold panel that only ever gets the partial init stays under-driven, and
- * 1-bit content painted from a black baseline on the 4G LUT stops at white ~50
- * instead of ~76. Those two failures are why both phases exist and why boot()
- * orders them the way it does.
+ * A cold panel that only ever gets the partial init stays under-driven, which is
+ * why boot() loads the 4G LUT and gives the panel a real white slate before
+ * switching to the partial waveform. The 4G LUT is not weaker than the partial
+ * one: on the same split image v1's 4G path measures black 42.8 / white 58.7 and
+ * ours black 33.5 / white 58.5 with one camera and one crop, so the difference
+ * between the phases is time (~5.7 s vs ~0.6 s), not contrast.
  */
 
 #define _POSIX_C_SOURCE 200809L

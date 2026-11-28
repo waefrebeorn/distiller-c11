@@ -18,8 +18,8 @@ void gallery_opts_default(gallery_opts *o)
     o->shot = -1;
     o->timeout_s = 0;
     o->no_panel = 0;
-    /* 1-bit content goes out on the partial waveform; the 4G LUT under-drives
-     * white (measured 50 vs 76 on the glass). */
+    /* 1-bit content goes out on the partial waveform: same result as the 4G
+     * LUT on white (measured 58.5 vs v1's 58.7) for a tenth of the time. */
     o->wave = GALLERY_WAVE_FAST;
 }
 

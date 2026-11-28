@@ -10,7 +10,7 @@
 
 typedef enum {
     GALLERY_WAVE_FAST = 0, /* partial waveform: correct for 1-bit content */
-    GALLERY_WAVE_4G = 1,   /* 4G LUT: for gray experiments, under-drives white */
+    GALLERY_WAVE_4G = 1,   /* 4G LUT: grey work, and 5.7 s per frame */
     GALLERY_WAVE_BOOT = 2  /* white slate on 4G, then partial */
 } gallery_wave;
 
