@@ -139,6 +139,27 @@ static void test_decode(void)
     CHECK(png_decode_gray(interlaced, sizeof(interlaced), &img) == PNG_ERR_UNSUPPORTED,
           "interlaced png refused by code");
 
+    /* IHDR compression (byte 26) and filter (byte 27) must be 0 in every legal
+     * PNG; a file claiming otherwise is a variant we refuse rather than guess. */
+    unsigned char comp[sizeof(TEST_PNG)];
+    memcpy(comp, TEST_PNG, sizeof(TEST_PNG));
+    comp[26] = 1;
+    CHECK(png_decode_gray(comp, sizeof(comp), &img) == PNG_ERR_UNSUPPORTED,
+          "non-zero compression method refused");
+
+    unsigned char filt[sizeof(TEST_PNG)];
+    memcpy(filt, TEST_PNG, sizeof(TEST_PNG));
+    filt[27] = 1;
+    CHECK(png_decode_gray(filt, sizeof(filt), &img) == PNG_ERR_UNSUPPORTED,
+          "non-zero filter method refused");
+
+    /* Colour type 3 (palette) needs a PLTE we do not parse. */
+    unsigned char pal[sizeof(TEST_PNG)];
+    memcpy(pal, TEST_PNG, sizeof(TEST_PNG));
+    pal[25] = 3;
+    CHECK(png_decode_gray(pal, sizeof(pal), &img) == PNG_ERR_UNSUPPORTED,
+          "palette png refused by code");
+
     /* A PNG with no IDAT at all is truncated, not an empty image. */
     CHECK(png_decode_gray(TEST_PNG, 33, &img) == PNG_ERR_TRUNCATED,
           "png without idat rejected");
