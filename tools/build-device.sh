@@ -10,7 +10,7 @@ mkdir -p "$OUT"
 
 CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_status.c src/ui/gui/gui_pi.c
       src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c
-      src/dither/dither.c src/pack/pack.c src/image/image.c
+      src/dither/dither.c src/pack/pack.c src/image/image.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c
       src/eink/eink.c src/eink/eink_pi.c
       src/ui/registry/registry_load.c src/ui/registry/registry_app.c src/ui/registry/registry_json.c src/ui/registry/registry_query.c
       src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c

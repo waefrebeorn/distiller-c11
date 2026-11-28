@@ -54,6 +54,7 @@ for t in test_pack test_dither test_image test_compose test_eink test_gui \
   if [ -f "tests/$t.c" ]; then run "$t" "tests/$t.c"; fi
 done
 
+[ -f tests/test_png.c ] && run_opt test_png tests/test_png.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c
 [ -f tests/test_neon_dot.c ] && run_opt test_neon_dot tests/test_neon_dot.c src/neon/neon_dot.c src/neon/neon_dot_q4k_q8k.c
 [ -f tests/test_sam.c ] && run_opt test_sam tests/test_sam.c src/hw/sam/sam.c
 [ -f tests/test_audio.c ] && run_opt test_audio tests/test_audio.c src/hw/audio/audio.c
