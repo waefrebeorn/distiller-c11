@@ -31,6 +31,10 @@ typedef struct registry_app {
     char name[96];
     char type[32];       /* builtin | service | ai */
     char endpoint[256];  /* may be "" */
+    char local[128];     /* v1 app script, e.g. "app_gallery.py"; "" if web-only */
+    char web[256];       /* web face URL; "" when the app has no web side */
+    char category[32];   /* system | ai | read | camera | media | game | remote */
+    char origin[32];     /* which build introduced it */
     int is_default;
 } registry_app;
 

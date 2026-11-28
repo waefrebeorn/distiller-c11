@@ -8,6 +8,12 @@
  * back without flashing the content away.
  *
  * usage: menu_daemon [--port 8001] [--idle-quality 8000] [--labels a,b,c]
+ *                    [--registry /home/distiller/cohesive-update/apps.json]
+ *                    [--buttons /dev/ttyAMA3]
+ *
+ * With --registry the menu IS the shared apps.json (only apps that have a local
+ * script, i.e. the ones this panel can actually launch), so the device menu and
+ * the web UI cannot drift apart.
  */
 #define _POSIX_C_SOURCE 200809L
 
@@ -21,6 +27,7 @@
 #include "menu_buttons.h"
 #include "menu_http.h"
 #include "menu_state.h"
+#include "ui/registry/registry.h"
 
 #define MAX_ITEMS 16
 
@@ -99,6 +106,8 @@ int main(int argc, char **argv)
     const char *buttons_dev = NULL;
     long idle_quality_ms = 8000;
     const char *labels[MAX_ITEMS];
+    static char labelbuf[MAX_ITEMS][96];
+    const char *registry_path = NULL;
     size_t count = sizeof(DEFAULT_ITEMS) / sizeof(DEFAULT_ITEMS[0]);
     for (size_t i = 0; i < count; i++) {
         labels[i] = DEFAULT_ITEMS[i];
@@ -112,13 +121,38 @@ int main(int argc, char **argv)
             idle_quality_ms = atol(argv[++i]);
         } else if (strcmp(argv[i], "--labels") == 0 && i + 1 < argc) {
             split = argv[++i];
+        } else if (strcmp(argv[i], "--registry") == 0 && i + 1 < argc) {
+            registry_path = argv[++i];
         } else if (strcmp(argv[i], "--buttons") == 0 && i + 1 < argc) {
             buttons_dev = argv[++i];
         } else if (strcmp(argv[i], "--no-quality") == 0) {
             idle_quality_ms = 0;
         }
     }
-    if (split != NULL) { /* comma separated */
+    if (registry_path != NULL) {
+        registry *reg = registry_load_file(registry_path);
+        if (reg == NULL) {
+            fprintf(stderr, "registry: %s unreadable, using built-in labels\n",
+                    registry_path);
+        } else {
+            size_t kept = 0;
+            for (size_t i = 0; i < registry_count(reg) && kept < MAX_ITEMS; i++) {
+                const registry_app *a = registry_get(reg, i);
+                if (a->local[0] == 0) {
+                    continue; /* web-only app: nothing for this panel to launch */
+                }
+                snprintf(labelbuf[kept], sizeof(labelbuf[kept]), "%s", a->name);
+                labels[kept] = labelbuf[kept];
+                kept++;
+            }
+            registry_free(reg);
+            if (kept > 0) {
+                count = kept;
+            } else {
+                fprintf(stderr, "registry: no local apps, using built-in labels\n");
+            }
+        }
+    } else if (split != NULL) { /* comma separated */
         count = 0;
         char *save = NULL;
         for (char *tok = strtok_r(split, ",", &save);

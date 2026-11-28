@@ -1,8 +1,18 @@
 /* registry_load.c — apps.json shape into a registry, from a string or a file.
  *
- * Shape: {"version": N, "apps": [{"id","name","type","endpoint","default"},...]}
- * Anything else is rejected (NULL) rather than silently accepted — the
- * registry is the device's source of truth.
+ * Shape (the cohesive `distiller-app-registry-v1`, the file both the e-ink menu
+ * and the web UI read):
+ *
+ *   {"schema": "...", "note": "...", "devices": {...},
+ *    "apps": [{"id":"wifi","name":"WIFI_SETTING","local":"app_wifi_setting.py",
+ *              "web":null,"category":"system","origin":"v1-beta"}, ...],
+ *    "categories": [...], "cohesion": {...}}
+ *
+ * Every top-level key other than "apps" is skipped by value, so the registry can
+ * grow (devices, cohesion, schema) without breaking the device. Unknown app
+ * fields are skipped the same way. `null` means "absent": an app with
+ * `"web": null` parses as a local-only app instead of failing, because that is
+ * exactly what the v1 beta apps are.
  */
 
 #include "registry_internal.h"
@@ -29,12 +39,24 @@ int reg_add(registry *r, registry_app **out)
     return 0;
 }
 
+static void set_str(char *dst, size_t cap, const char *src)
+{
+    if (src == NULL) {
+        dst[0] = '\0';
+        return;
+    }
+    snprintf(dst, cap, "%s", src);
+}
+
 /* One app object, cursor already on '{'. 0 on success. */
 static int load_app(jp *j, registry *r)
 {
     registry_app *a = NULL;
     if (!jchar(j, '{') || reg_add(r, &a) != 0) {
         return -1;
+    }
+    if (jchar(j, '}')) { /* empty object: legal, every field stays blank */
+        return 0;
     }
     for (;;) {
         char *fk = jstring(j);
@@ -53,13 +75,21 @@ static int load_app(jp *j, registry *r)
                 return -1;
             }
             if (strcmp(fk, "id") == 0) {
-                snprintf(a->id, sizeof(a->id), "%s", v);
+                set_str(a->id, sizeof(a->id), v);
             } else if (strcmp(fk, "name") == 0) {
-                snprintf(a->name, sizeof(a->name), "%s", v);
+                set_str(a->name, sizeof(a->name), v);
             } else if (strcmp(fk, "type") == 0) {
-                snprintf(a->type, sizeof(a->type), "%s", v);
+                set_str(a->type, sizeof(a->type), v);
             } else if (strcmp(fk, "endpoint") == 0) {
-                snprintf(a->endpoint, sizeof(a->endpoint), "%s", v);
+                set_str(a->endpoint, sizeof(a->endpoint), v);
+            } else if (strcmp(fk, "local") == 0) {
+                set_str(a->local, sizeof(a->local), v);
+            } else if (strcmp(fk, "web") == 0) {
+                set_str(a->web, sizeof(a->web), v);
+            } else if (strcmp(fk, "category") == 0) {
+                set_str(a->category, sizeof(a->category), v);
+            } else if (strcmp(fk, "origin") == 0) {
+                set_str(a->origin, sizeof(a->origin), v);
             }
             free(v);
         } else if (strncmp(j->p, "true", 4) == 0) {
@@ -68,10 +98,7 @@ static int load_app(jp *j, registry *r)
             }
             j->p += 4;
         } else {
-            /* number or false: skip the token */
-            while (*j->p && *j->p != ',' && *j->p != '}') {
-                j->p++;
-            }
+            jvalue(j); /* false, null, number, object, array */
         }
         free(fk);
         if (jchar(j, '}')) {
@@ -96,55 +123,60 @@ registry *registry_load(const char *json)
     if (!jchar(&j, '{')) {
         goto fail;
     }
-    /* Optional leading "version" field: skip its value. */
-    if (jchar(&j, '"')) {
-        j.p--;
+    int seen_apps = 0;
+    /* Walk the top-level object looking for "apps"; every other value is
+     * skipped whole, so schema/devices/cohesion cannot break the parse. */
+    for (;;) {
+        if (jchar(&j, '}')) {
+            break;
+        }
+        if (*j.p != '"') {
+            goto fail;
+        }
         char *k = jstring(&j);
         if (k == NULL || !jchar(&j, ':')) {
             free(k);
             goto fail;
         }
-        free(k);
-        jskip(&j);
-        while (*j.p && *j.p != ',' && *j.p != '}') {
-            j.p++;
+        if (strcmp(k, "apps") == 0) {
+            free(k);
+            if (!jchar(&j, '[')) {
+                goto fail;
+            }
+            for (;;) {
+                jskip(&j);
+                if (*j.p == ']') {
+                    j.p++;
+                    break;
+                }
+                if (load_app(&j, r) != 0) {
+                    goto fail;
+                }
+                jskip(&j);
+                if (*j.p == ',') {
+                    j.p++;
+                    continue;
+                }
+                if (*j.p == ']') {
+                    j.p++;
+                    break;
+                }
+                goto fail;
+            }
+            seen_apps = 1;
+        } else {
+            free(k);
+            jvalue(&j);
         }
-        if (!jchar(&j, ',')) {
-            goto fail;
-        }
-    }
-    /* Required "apps" array. */
-    char *k = jstring(&j);
-    if (k == NULL || strcmp(k, "apps") != 0) {
-        free(k);
-        goto fail;
-    }
-    free(k);
-    if (!jchar(&j, ':') || !jchar(&j, '[')) {
-        goto fail;
-    }
-    for (;;) {
-        jskip(&j);
-        if (*j.p == ']') {
-            j.p++;
-            break;
-        }
-        if (load_app(&j, r) != 0) {
-            goto fail;
-        }
-        jskip(&j);
-        if (*j.p == ',') {
-            j.p++;
+        if (jchar(&j, ',')) {
             continue;
         }
-        if (*j.p == ']') {
-            j.p++;
+        if (jchar(&j, '}')) {
             break;
         }
         goto fail;
     }
-    jskip(&j);
-    if (*j.p != '}') {
+    if (!seen_apps) {
         goto fail;
     }
     return r;

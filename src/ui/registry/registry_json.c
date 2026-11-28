@@ -57,3 +57,43 @@ char *jstring(jp *j)
     j->p++;
     return out;
 }
+
+void jvalue(jp *j)
+{
+    jskip(j);
+    if (*j->p == '"') {
+        free(jstring(j));
+        return;
+    }
+    int depth = 0;
+    while (*j->p) {
+        char c = *j->p;
+        if (c == '"') {           /* string inside a nested container */
+            free(jstring(j));
+            if (j->err) {
+                return;
+            }
+            continue;
+        }
+        if (c == '{' || c == '[') {
+            depth++;
+            j->p++;
+            continue;
+        }
+        if (c == '}' || c == ']') {
+            if (depth == 0) {
+                return; /* the enclosing object's own brace */
+            }
+            depth--;
+            j->p++;
+            if (depth == 0) {
+                return;
+            }
+            continue;
+        }
+        if (c == ',' && depth == 0) {
+            return;
+        }
+        j->p++;
+    }
+}

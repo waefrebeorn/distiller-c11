@@ -33,6 +33,7 @@ typedef struct jp {
 void jskip(jp *j);
 int jchar(jp *j, char c);      /* consume c if next (after space); 0 if not */
 char *jstring(jp *j);          /* malloc'd string body; NULL on error */
+void jvalue(jp *j);            /* skip any JSON value whole (scalar/object/array) */
 int reg_add(registry *r, registry_app **out);
 
 #endif /* REGISTRY_INTERNAL_H */
