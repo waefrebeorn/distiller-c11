@@ -8,6 +8,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "menu_state.h"
+#include "menu_launch.h"
 
 #include <pthread.h>
 #include <stdio.h>
@@ -26,6 +27,10 @@
 struct menu_state {
     pthread_mutex_t lock;
     gui_menu_item items[MENU_MAX_ITEMS];
+    char scripts[MENU_MAX_ITEMS][128]; /* what each row runs; "" = nothing */
+    char apps_dir[256];
+    char python[256];
+    int launch_timeout_ms;
     size_t count;
     size_t selected;
     uint8_t frame[EPD_FRAME_BYTES]; /* what is on the glass */
@@ -171,6 +176,85 @@ int menu_quality(menu_state *m)
 int menu_quality_due(const menu_state *m)
 {
     return m ? m->quality_due : 0;
+}
+
+void menu_set_apps(menu_state *m, const char *const *scripts, const char *apps_dir,
+                   const char *python, int timeout_ms)
+{
+    if (m == NULL || scripts == NULL) {
+        return;
+    }
+    pthread_mutex_lock(&m->lock);
+    for (size_t i = 0; i < m->count; i++) {
+        if (scripts[i] != NULL) {
+            snprintf(m->scripts[i], sizeof(m->scripts[i]), "%s", scripts[i]);
+        }
+    }
+    if (apps_dir != NULL) {
+        snprintf(m->apps_dir, sizeof(m->apps_dir), "%s", apps_dir);
+    }
+    if (python != NULL) {
+        snprintf(m->python, sizeof(m->python), "%s", python);
+    }
+    m->launch_timeout_ms = timeout_ms;
+    pthread_mutex_unlock(&m->lock);
+}
+
+int menu_selected_launchable(const menu_state *m)
+{
+    if (m == NULL || m->selected >= MENU_MAX_ITEMS) {
+        return 0;
+    }
+    return m->scripts[m->selected][0] != 0;
+}
+
+int menu_launch_selected(menu_state *m)
+{
+    if (m == NULL) {
+        return -1;
+    }
+    pthread_mutex_lock(&m->lock);
+    if (m->scripts[m->selected][0] == 0) {
+        pthread_mutex_unlock(&m->lock);
+        return -1;
+    }
+    const char *script = m->scripts[m->selected];
+    char cmd[512];
+    const int is_py = (strstr(script, ".py") != NULL);
+    const int has_slash = (strchr(script, '/') != NULL);
+    /* A bare file name is not on PATH (sh does not search "."), so run it
+     * relative to the apps dir the way a shell user would: ./app_x.sh */
+    char rel[160];
+    snprintf(rel, sizeof(rel), "%s%s", has_slash ? "" : "./", script);
+    if (is_py && m->python[0] != 0) {
+        snprintf(cmd, sizeof(cmd), "%s %s", m->python, rel);
+    } else {
+        snprintf(cmd, sizeof(cmd), "%s", rel);
+    }
+
+    /* Hand the hardware over: the app needs the panel (and may need the UART),
+     * and a second owner would split both. */
+    if (m->panel_open) {
+        einkdrv_pi_close();
+        m->panel_open = 0;
+    }
+    m->last_action_ms = now_ms();
+    const int rc = menu_launch(cmd, m->apps_dir, m->launch_timeout_ms);
+
+    /* Take it back and put our content on the glass again. No white slate: the
+     * frame we repaint covers the whole panel, and a 4G boot here costs ~6 s on
+     * every app exit. */
+    if (einkdrv_pi_open() == 0) {
+        m->panel_open = 1;
+        if (einkdrv_pi_init_fast() == 0 && m->have_frame) {
+            if (einkdrv_pi_display(m->frame) == 0) {
+                m->quality_due = 1;
+            }
+        }
+    }
+    m->last_action_ms = now_ms();
+    pthread_mutex_unlock(&m->lock);
+    return rc;
 }
 
 long menu_idle_ms(const menu_state *m)

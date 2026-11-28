@@ -75,8 +75,14 @@ static int handle(void *ud, menu_req *r)
         menu_move(m, 1);
         moved = 1;
     } else if (strcmp(r->btn, "select") == 0) {
-        /* No app launcher yet: selecting means "apply and confirm" for now. */
-        moved = 1;
+        /* Launch whatever the registry says this row runs; the panel is handed
+         * over and taken back inside menu_launch_selected. */
+        if (!menu_selected_launchable(m)) {
+            return -1;
+        }
+        const int rc = menu_launch_selected(m);
+        fprintf(stderr, "launch %s -> %d\n", menu_label(m, menu_selected(m)), rc);
+        return rc >= 0 ? 0 : -1;
     } else if (strcmp(r->btn, "back") == 0) {
         moved = 1;
     } else {
@@ -108,6 +114,11 @@ int main(int argc, char **argv)
     const char *labels[MAX_ITEMS];
     static char labelbuf[MAX_ITEMS][96];
     const char *registry_path = NULL;
+    const char *apps_dir = "/home/distiller/DistillerSDK/examples";
+    const char *python = "/home/distiller/DistillerSDK/venv/bin/python";
+    int launch_timeout_ms = 120000;
+    const char *scripts[MAX_ITEMS];
+    static char scriptbuf[MAX_ITEMS][128];
     size_t count = sizeof(DEFAULT_ITEMS) / sizeof(DEFAULT_ITEMS[0]);
     for (size_t i = 0; i < count; i++) {
         labels[i] = DEFAULT_ITEMS[i];
@@ -123,6 +134,12 @@ int main(int argc, char **argv)
             split = argv[++i];
         } else if (strcmp(argv[i], "--registry") == 0 && i + 1 < argc) {
             registry_path = argv[++i];
+        } else if (strcmp(argv[i], "--apps-dir") == 0 && i + 1 < argc) {
+            apps_dir = argv[++i];
+        } else if (strcmp(argv[i], "--python") == 0 && i + 1 < argc) {
+            python = argv[++i];
+        } else if (strcmp(argv[i], "--launch-timeout") == 0 && i + 1 < argc) {
+            launch_timeout_ms = atoi(argv[++i]) * 1000;
         } else if (strcmp(argv[i], "--buttons") == 0 && i + 1 < argc) {
             buttons_dev = argv[++i];
         } else if (strcmp(argv[i], "--no-quality") == 0) {
@@ -143,6 +160,8 @@ int main(int argc, char **argv)
                 }
                 snprintf(labelbuf[kept], sizeof(labelbuf[kept]), "%s", a->name);
                 labels[kept] = labelbuf[kept];
+                snprintf(scriptbuf[kept], sizeof(scriptbuf[kept]), "%s", a->local);
+                scripts[kept] = scriptbuf[kept];
                 kept++;
             }
             registry_free(reg);
@@ -170,6 +189,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "menu_open failed (panel busy?)\n");
         return 1;
     }
+    menu_set_apps(m, scripts, apps_dir, python, launch_timeout_ms);
     fprintf(stderr, "menu daemon: %zu items, port %d, idle quality %ld ms\n", count,
             port, idle_quality_ms);
     if (menu_apply(m) != 0) {

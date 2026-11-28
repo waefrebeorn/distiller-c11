@@ -34,6 +34,20 @@ int menu_apply(menu_state *m);
 /* Render + 4G redraw the current selection (contrast/residue reset). */
 int menu_quality(menu_state *m);
 
+/* Tell the session which app each row launches. `scripts[i]` is a file name
+ * (e.g. "app_gallery.py") or a shell fragment; NULL/"" means the row is not
+ * launchable. `apps_dir` is the working directory, `python` the interpreter used
+ * for *.py entries. */
+void menu_set_apps(menu_state *m, const char *const *scripts, const char *apps_dir,
+                   const char *python, int timeout_ms);
+
+/* Release the panel, run the selected app, take the panel back, repaint.
+ * Returns the app's exit status, or -1 when the row has nothing to launch. */
+int menu_launch_selected(menu_state *m);
+
+/* 1 when the selected row has an app behind it. */
+int menu_selected_launchable(const menu_state *m);
+
 /* 1 when a partial drive has happened since the last quality refresh, i.e. the
  * screen has residue waiting to be cleaned. Lets the idle policy fire ONCE per
  * quiet period instead of every poll. */
