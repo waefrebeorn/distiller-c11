@@ -5,59 +5,36 @@
  * tells us how the physical panel rendered it.
  *
  * build (host, no panel needed):
- *   gcc -std=c11 -O2 -Wall -Wextra -Isrc -o build-native/dump_frame.exe \
- *       tools/dump_frame.c src/ui/gui/gui.c src/compose/compose.c \
+ *   gcc -std=c11 -O2 -Wall -Wextra -Isrc -Itools -o build-native/dump_frame.exe \
+ *       tools/dump_frame.c tools/dump_frame_opts.c src/ui/gui/gui_render.c \
+ *       src/ui/gui/gui_row.c src/ui/gui/gui_header.c src/ui/gui/gui_core.c \
+ *       src/ui/gui/gui_status.c src/compose/compose_core.c \
+ *       src/compose/compose_text.c src/compose/compose_font.c \
+ *       src/compose/compose_draw.c src/compose/compose_bitmap.c \
  *       src/dither/dither.c src/pack/pack.c
  *
- * usage: dump_frame [-w 240] [-h 416] [-s selected] [-o out.pgm] [label...]
+ * usage: dump_frame [-w 240] [-h 416] [-s selected] [-o out.pgm|out.bin] [label...]
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "ui/gui/gui.h"
+#include "dump_frame_opts.h"
 #include "pack/pack.h"
-
-#define MAX_ITEMS 16
-
-static unsigned char *read_pgm_free = NULL;
+#include "ui/gui/gui.h"
 
 int main(int argc, char **argv)
 {
-    size_t w = 240, h = 416;
-    size_t selected = 0;
-    const char *out_path = "frame.pgm";
-    const char *labels[MAX_ITEMS];
-    size_t n = 0;
+    dump_frame_opts o;
+    dump_frame_opts_default(&o);
+    dump_frame_opts_parse(&o, argc, argv);
 
-    for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "-w") == 0 && i + 1 < argc) {
-            w = (size_t)atoi(argv[++i]);
-        } else if (strcmp(argv[i], "-h") == 0 && i + 1 < argc) {
-            h = (size_t)atoi(argv[++i]);
-        } else if (strcmp(argv[i], "-s") == 0 && i + 1 < argc) {
-            selected = (size_t)atoi(argv[++i]);
-        } else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
-            out_path = argv[++i];
-        } else if (n < MAX_ITEMS) {
-            labels[n++] = argv[i];
-        }
-    }
-    if (n == 0) {
-        labels[n++] = "Clock";
-        labels[n++] = "Weather";
-        labels[n++] = "Notes";
-        labels[n++] = "AI Chat";
-        labels[n++] = "Settings";
-    }
-    if (selected >= n) {
-        selected = n - 1;
-    }
+    const size_t w = o.width, h = o.height, selected = o.selected;
 
-    gui_menu_item items[MAX_ITEMS];
+    gui_menu_item items[DUMP_FRAME_MAX_ITEMS];
     memset(items, 0, sizeof(items));
-    for (size_t i = 0; i < n; i++) {
-        snprintf(items[i].label, sizeof(items[i].label), "%s", labels[i]);
+    for (size_t i = 0; i < o.count; i++) {
+        snprintf(items[i].label, sizeof(items[i].label), "%s", o.labels[i]);
         snprintf(items[i].app_id, sizeof(items[i].app_id), "app%zu", i);
         items[i].selected = (i == selected) ? 1 : 0;
     }
@@ -67,7 +44,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "gui_shell_create failed\n");
         return 1;
     }
-    if (gui_shell_set_menu(g, items, n) != 0) {
+    if (gui_shell_set_menu(g, items, o.count) != 0) {
         fprintf(stderr, "set_menu failed\n");
         gui_shell_free(g);
         return 1;
@@ -82,7 +59,7 @@ int main(int argc, char **argv)
         gui_shell_free(g);
         return 1;
     }
-    size_t psz = pack_size(p);
+    const size_t psz = pack_size(p);
     unsigned char *packed = malloc(psz);
     unsigned char *gray = malloc(w * h);
     if (packed == NULL || gray == NULL) {
@@ -105,7 +82,7 @@ int main(int argc, char **argv)
     /* unpack: MSB = leftmost pixel, and in the panel RAM a 1 bit = WHITE
      * (0x13 new-data: 1 = white, 0 = black — same convention PIL "1" mode
      * uses for the v1 truth). */
-    size_t row_bytes = pack_row_bytes(p);
+    const size_t row_bytes = pack_row_bytes(p);
     size_t black = 0;
     for (size_t y = 0; y < h; y++) {
         for (size_t x = 0; x < w; x++) {
@@ -115,13 +92,13 @@ int main(int argc, char **argv)
         }
     }
 
-    size_t olen = strlen(out_path);
-    if (olen > 4 && strcmp(out_path + olen - 4, ".bin") == 0) {
-        FILE *bf = fopen(out_path, "wb");
+    const size_t olen = strlen(o.out_path);
+    if (olen > 4 && strcmp(o.out_path + olen - 4, ".bin") == 0) {
+        FILE *bf = fopen(o.out_path, "wb");
         if (bf != NULL) {
             fwrite(packed, 1, psz, bf);
             fclose(bf);
-            printf("wrote %s (%zu packed bytes)\n", out_path, psz);
+            printf("wrote %s (%zu packed bytes)\n", o.out_path, psz);
         }
         free(packed);
         free(gray);
@@ -129,9 +106,9 @@ int main(int argc, char **argv)
         gui_shell_free(g);
         return 0;
     }
-    FILE *f = fopen(out_path, "wb");
+    FILE *f = fopen(o.out_path, "wb");
     if (f == NULL) {
-        fprintf(stderr, "cannot open %s\n", out_path);
+        fprintf(stderr, "cannot open %s\n", o.out_path);
         free(packed);
         free(gray);
         pack_free(p);
@@ -145,8 +122,8 @@ int main(int argc, char **argv)
     printf("frame: %zux%zu, packed %zu bytes (%zu B/row)\n", w, h, psz, row_bytes);
     printf("black px: %zu / %zu (%.2f%%)\n", black, w * h,
            100.0 * (double)black / (double)(w * h));
-    printf("selected: %zu (%s)\n", selected, labels[selected]);
-    printf("wrote %s\n", out_path);
+    printf("selected: %zu (%s)\n", selected, o.labels[selected]);
+    printf("wrote %s\n", o.out_path);
 
     /* corner check: panel should be white at all four corners for a clean menu */
     printf("corners(tl,tr,bl,br): %d %d %d %d (1=black)\n",
@@ -157,6 +134,5 @@ int main(int argc, char **argv)
     free(gray);
     pack_free(p);
     gui_shell_free(g);
-    (void)read_pgm_free;
     return 0;
 }

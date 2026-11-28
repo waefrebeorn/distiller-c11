@@ -23,7 +23,7 @@ CFLAGS="-std=c11 -O2 -Wall -Wextra -Isrc -pthread"
 
 gcc $CFLAGS -o "$OUT/menu_daemon" tools/menu_daemon.c tools/menu_config.c tools/menu_state.c tools/menu_paint.c tools/menu_state_launch.c \
     tools/menu_http.c tools/menu_http_conn.c tools/menu_http_page.c tools/menu_buttons.c tools/menu_launch.c tools/menu_routes.c $CORE -lpthread
-gcc $CFLAGS -o "$OUT/panel_menu" tools/panel_menu.c tools/panel_bench.c $CORE -lpthread
+gcc $CFLAGS -o "$OUT/panel_menu" tools/panel_menu.c tools/panel_menu_opts.c tools/panel_bench.c $CORE -lpthread
 gcc $CFLAGS -shared -fPIC -o "$OUT/libeink_c11.so" tools/menu_state.c tools/menu_paint.c tools/menu_state_launch.c $CORE -lpthread
 
 gcc $CFLAGS -o "$OUT/gallery" \
