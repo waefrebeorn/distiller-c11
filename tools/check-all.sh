@@ -7,9 +7,9 @@
 #   3. a split file forgot an include and only built
 #      because a neighbour included it first         -> check-tu.sh
 #
-# (1) and (2) run anywhere. (3) needs the device's headers (termios, spidev), so
-# on a workstation it reports itself as skipped rather than lying — the device
-# run covers it, and tools/check-tu.sh is the thing to run over ssh.
+# (3) needs the target's headers for some TUs (termios, spidev, sockets); those
+# are counted as "out of scope here" on a workstation instead of being reported as
+# failures, and the device run covers them.
 #
 # Host suites are the fourth gate and they run last, because a build break is a
 # clearer message than twenty failing asserts.
@@ -35,11 +35,9 @@ run() {
 run "line budget" sh tools/check-lines.sh
 run "orphan sources" sh tools/check-orphans.sh
 
-if printf '#include <termios.h>\nint main(void){return 0;}\n' | ${CC:-gcc} -x c -fsyntax-only - 2>/dev/null; then
-    run "self-contained TUs" sh tools/check-tu.sh
-else
-    printf '== self-contained TUs\nskipped: termios.h not available here (run it on the device)\n'
-fi
+# check-tu.sh scopes platform-only TUs out itself and says how many, so it is
+# honest on a workstation as well as on the device — no need to skip it here.
+run "self-contained TUs" sh tools/check-tu.sh
 
 run "host suites" bash tools/host-tests.sh
 

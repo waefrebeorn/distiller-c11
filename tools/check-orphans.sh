@@ -12,6 +12,8 @@
 #
 #   tools/check-orphans.sh
 
+cd "$(dirname "$0")/.." || exit 1   # the checks are all tree-relative
+
 set -u
 
 BUILDS="tools/build-device.sh tools/host-tests.sh tools/build-camfeed.sh CMakeLists.txt tests"

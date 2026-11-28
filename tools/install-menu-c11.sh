@@ -21,8 +21,11 @@ if [ "${1:-}" = "--revert" ]; then
     exit 0
 fi
 
-[ -x "$BIN" ] || { echo "missing $BIN — build it first:"; \
-    echo "  cd $HERE && gcc -std=c11 -O2 -Wall -Wextra -Isrc -o build/menu_daemon tools/menu_daemon.c tools/menu_state.c tools/menu_http.c tools/menu_buttons.c src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_pi.c src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_draw.c src/dither/dither.c src/pack/pack.c src/image/image.c src/eink/eink.c src/eink/eink_pi.c src/hw/sam/sam.c src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_display.c src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c -lpthread"; exit 1; }
+# The build lives in build-device.sh: a hand-copied gcc line here had already rotted
+# (it still named dither.c, gui.c and sam.c after those were split), and a broken
+# install hint is worse than none.
+[ -x "$BIN" ] || { echo "missing $BIN — build it first:"
+    echo "  cd $HERE && ./tools/build-device.sh build"; exit 1; }
 
 install -m 0644 "$HERE/tools/$UNIT" "/etc/systemd/system/$UNIT"
 systemctl daemon-reload

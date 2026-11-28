@@ -14,7 +14,7 @@ add_compile_options(-Wall -Wextra)
 # --- library: all modules as one static lib (each module still
 #     self-contained; this is just the link unit) ---
 add_library(distiller_c11 STATIC
-  src/io/file_read.c src/dither/dither.c
+  src/io/file_read.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c
   src/pack/pack.c
   src/image/image.c src/apps/gallery/png_chunk.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c
   src/compose/compose_core.c
@@ -47,7 +47,7 @@ target_include_directories(distiller_c11 PUBLIC src)
 add_library(eink_c11 SHARED src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c src/eink/eink_pi.c
   src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_draw.c src/compose/compose_bitmap.c src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/gui/gui_header.c src/ui/gui/gui_pi.c src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c
   src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_setup.c src/hw/einkdrv/einkdrv_display.c src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c src/eink/eink.c
-  src/dither/dither.c src/pack/pack.c src/image/image.c)
+  src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c src/pack/pack.c src/image/image.c)
 target_include_directories(eink_c11 PUBLIC src)
 set_target_properties(eink_c11 PROPERTIES OUTPUT_NAME eink_c11)
 

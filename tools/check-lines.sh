@@ -23,6 +23,8 @@
 # Everything else is expected to be a single responsibility small enough to hold
 # in one context window.
 
+cd "$(dirname "$0")/.." || exit 1   # the checks are all tree-relative
+
 set -u
 
 MAX=${1:-160}
