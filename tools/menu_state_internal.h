@@ -1,0 +1,49 @@
+#ifndef MENU_STATE_INTERNAL_H
+#define MENU_STATE_INTERNAL_H
+
+/* menu_state_internal.h - the session struct, shared by the two menu_state TUs.
+ *
+ * File map:
+ *   menu_state.c         labels, selection, render, frame cache, vitals, policy
+ *   menu_state_launch.c  app hand-over: release panel, run, take it back
+ */
+
+#include "menu_state.h"
+
+#include <pthread.h>
+#include <stdint.h>
+#include <time.h>
+
+#include "hw/einkdrv/einkdrv.h"
+#include "ui/gui/gui.h"
+
+#define MENU_MAX_ITEMS 16
+#define MENU_LABEL_MAX 48
+
+struct menu_state {
+    pthread_mutex_t lock;
+    gui_menu_item items[MENU_MAX_ITEMS];
+    char scripts[MENU_MAX_ITEMS][128];
+    char apps_dir[256];
+    char cmd_prefix[64];
+    char python[256];
+    int launch_timeout_ms;
+    int battery_pct;
+    int wifi_ok;
+    size_t count;
+    size_t selected;
+    uint8_t frame[EPD_FRAME_BYTES];
+    int have_frame;
+    int quality_due;
+    int panel_open;
+    long last_action_ms;
+};
+
+static inline long menu_now_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
+#endif /* MENU_STATE_INTERNAL_H */

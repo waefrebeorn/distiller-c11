@@ -1,0 +1,92 @@
+/* menu_routes.c - what a button press means.
+ *
+ * Both input paths land here: the dashboard's /btn/<name> and the SAM hardware
+ * buttons, so there is one place that decides what up/down/select do and one
+ * place that knows the panel is handed over during a launch.
+ */
+
+#define _POSIX_C_SOURCE 200809L
+
+#include "menu_routes.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "menu_buttons.h"
+#include "menu_state.h"
+
+static const char *g_buttons_dev; /* NULL when the hardware buttons are off */
+static int g_buttons_on;
+
+void menu_routes_set_buttons(const char *dev)
+{
+    g_buttons_dev = dev;
+}
+
+void menu_routes_set_buttons_state(int on)
+{
+    g_buttons_on = on;
+}
+
+/* Buttons the panel understands. Anything else is rejected by the server. */
+int menu_routes_handle(void *ud, menu_req *r)
+{
+    menu_state *m = (menu_state *)ud;
+    if (r->btn == NULL) { /* status */
+        const int n = snprintf(r->out, r->cap,
+                               "{\"count\":%zu,\"selected\":%zu,\"labels\":[",
+                               menu_count(m), menu_selected(m));
+        int off = n;
+        for (size_t i = 0; i < menu_count(m) && off < (int)r->cap - 8; i++) {
+            off += snprintf(r->out + off, r->cap - (size_t)off, "%s\"%s\"",
+                            i ? "," : "", menu_label(m, i));
+        }
+        snprintf(r->out + off, r->cap - (size_t)off, "]}");
+        return 0;
+    }
+    int moved = 0;
+    if (strcmp(r->btn, "up") == 0) {
+        menu_move(m, -1);
+        moved = 1;
+    } else if (strcmp(r->btn, "down") == 0) {
+        menu_move(m, 1);
+        moved = 1;
+    } else if (strcmp(r->btn, "select") == 0) {
+        /* Launch whatever the registry says this row runs; the panel is handed
+         * over and taken back inside menu_launch_selected. */
+        if (!menu_selected_launchable(m)) {
+            return -1;
+        }
+        /* v1 stops SAM monitoring before hand-off: the child opens the same
+         * UART, and two readers split the byte stream. Restart it after. */
+        if (g_buttons_on) {
+            menu_buttons_stop();
+        }
+        const int rc = menu_launch_selected(m);
+        if (g_buttons_on) {
+            g_buttons_on = (menu_buttons_start(g_buttons_dev, 9600, menu_routes_on_key, m) == 0);
+        }
+        fprintf(stderr, "launch %s -> %d\n", menu_label(m, menu_selected(m)), rc);
+        return rc >= 0 ? 0 : -1;
+    } else if (strcmp(r->btn, "back") == 0) {
+        moved = 1;
+    } else {
+        return -1;
+    }
+    if (!moved) {
+        return -1;
+    }
+    return menu_apply(m) == 0 ? 0 : -1;
+}
+
+/* Hardware buttons share the daemon's state machine. */
+void menu_routes_on_key(void *ud, int key)
+{
+    menu_state *m = (menu_state *)ud;
+    if (key == 1 || key == 2) { /* up / down */
+        menu_move(m, key == 1 ? -1 : 1);
+        menu_apply(m);
+    } else if (key == 8) { /* shutdown: leave the panel in a clean state */
+        menu_quality(m);
+    }
+}
