@@ -5,7 +5,9 @@
  *
  * File map:
  *   gui_core.c    lifecycle, menu ownership, navigation, button edge detection
- *   gui_render.c  layout maths, per-row drawing, the packed-frame render
+ *   gui_render.c  layout maths and the packed-frame render (composes the rest)
+ *   gui_row.c     one menu row: band, label, icon
+ *   gui_header.c  header strip: title, battery gauge, link icon, rule
  */
 
 #include "gui.h"
@@ -44,5 +46,9 @@ void gui_layout_for(const gui_shell *g, size_t count, gui_layout *l);
 /* One menu row. inverted = solid rounded band with white glyphs. */
 void gui_draw_row(canvas *c, const gui_layout *l, const gui_menu_item *item,
                   size_t box_y, int inverted);
+
+/* Title, vitals and the rule under them. Draws nothing for a value it does not
+ * know: battery -1 draws no gauge, wifi -1 draws the icon slashed. */
+void gui_draw_header(canvas *c, const gui_shell *g, const gui_layout *l);
 
 #endif /* GUI_INTERNAL_H */

@@ -1,16 +1,16 @@
-/* gui_render.c — layout maths, per-row drawing, the packed-frame render.
+/* gui_render.c — layout maths and the packed-frame render.
  *
  * The layout is derived from the surface, so the same code renders the real
  * 240x416 panel and the wider frames tools/dump_frame.c emits for inspection.
+ * The drawing itself is split by what changes: gui_header.c for the state strip,
+ * gui_row.c for a selectable band; this file lays them out and packs the frame.
  */
 
 #include "gui_internal.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../compose/compose.h"
 #include "../../dither/dither.h"
 #include "../../pack/pack.h"
 #include "icons.h"
@@ -38,61 +38,6 @@ void gui_layout_for(const gui_shell *g, size_t count, gui_layout *l)
                     : l->margin;
 }
 
-static const uint8_t *icon_for(const char *label)
-{
-    static const struct {
-        const char *needle;
-        const uint8_t *bits;
-    } table[] = {
-        {"WIFI", gui_icon_wifi},       {"NET", gui_icon_wifi},
-        {"WLAN", gui_icon_wifi},       {"CAMERA", gui_icon_camera},
-        {"PHOTO", gui_icon_camera},    {"AUDIO", gui_icon_audio},
-        {"SPEECH", gui_icon_audio},    {"VOICE", gui_icon_audio},
-        {"DISPLAY", gui_icon_gallery}, {"GALLERY", gui_icon_gallery},
-        {"IMAGE", gui_icon_gallery},   {"TEXT", gui_icon_text},
-        {"NOTE", gui_icon_text},
-    };
-    for (size_t i = 0; i < sizeof(table) / sizeof(table[0]); ++i) {
-        if (strstr(label, table[i].needle) != NULL) {
-            return table[i].bits;
-        }
-    }
-    return gui_icon_text;
-}
-
-void gui_draw_row(canvas *c, const gui_layout *l, const gui_menu_item *item,
-                     size_t box_y, int inverted)
-{
-    const size_t cw = canvas_width(c);
-    const size_t box_x = l->margin;
-    const size_t box_w = (cw > 2 * l->margin) ? cw - 2 * l->margin : cw;
-
-    canvas_set_pen(c, 0);
-    if (inverted) {
-        canvas_fill_round_rect(c, box_x, box_y, box_w, l->box_h, l->box_r);
-    } else {
-        canvas_round_rect(c, box_x, box_y, box_w, l->box_h, l->box_r, l->box_t);
-    }
-    canvas_set_pen(c, inverted ? 255 : 0);
-
-    /* label: shrink to scale 1 rather than run into the icon column */
-    const size_t max_w = (l->icon_x > l->label_x + 6) ? l->icon_x - 6 - l->label_x
-                                                      : box_w;
-    unsigned scale = canvas_fit_scale(item->label, max_w, (unsigned)l->label_scale);
-    if (scale == 0) {
-        scale = 1;
-    }
-    const size_t th = canvas_text_height(scale);
-    const size_t ty = box_y + ((l->box_h > th) ? (l->box_h - th) / 2 : 0);
-    canvas_draw_text_bold(c, item->label, l->label_x, ty, scale);
-
-    /* icon, vertically centred in the band */
-    const size_t iy = box_y + ((l->box_h > GUI_ICON_H) ? (l->box_h - GUI_ICON_H) / 2 : 0);
-    canvas_draw_icon(c, icon_for(item->label), l->icon_x, iy, GUI_ICON_W, GUI_ICON_H);
-
-    canvas_set_pen(c, 0);
-}
-
 int gui_shell_render(gui_shell *g, uint8_t *packed_out)
 {
     if (g == NULL || packed_out == NULL || g->count == 0) {
@@ -105,45 +50,7 @@ int gui_shell_render(gui_shell *g, uint8_t *packed_out)
     gui_layout l;
     gui_layout_for(g, g->count, &l);
 
-    /* Header: title + vitals, then a rule under it. */
-    canvas_set_pen(c, 0);
-    canvas_draw_text_bold(c, "DISTILLER", l.margin + 2, l.header_y,
-                          (unsigned)l.header_scale);
-    /* Link icon, then the battery gauge to its right. Both stay right-aligned
-     * and both are skipped when their value is unknown. */
-    const size_t bat_w = 22, bat_h = 10;
-    size_t cursor = g->width > l.margin ? g->width - l.margin : l.margin;
-    if (g->battery_pct >= 0) {
-        const size_t bat_x = (cursor > bat_w) ? cursor - bat_w : l.margin;
-        const int pct = g->battery_pct > 100 ? 100 : g->battery_pct;
-        canvas_rect(c, bat_x, l.header_y + 2, bat_w - 2, bat_h, 1);
-        const size_t inner = (bat_w - 6) * (size_t)pct / 100;
-        if (inner > 0) {
-            canvas_fill_rect(c, bat_x + 2, l.header_y + 4, inner, bat_h - 4);
-        }
-        canvas_fill_rect(c, bat_x + bat_w - 2, l.header_y + 5, 2, bat_h - 6); /* nub */
-        cursor = bat_x;
-    }
-    if (g->wifi_ok != 0) { /* -1 unknown: show the icon, no claim either way */
-        const size_t icon_x = (cursor > GUI_ICON_W + 2) ? cursor - GUI_ICON_W - 4
-                                                        : l.margin;
-        canvas_draw_icon(c, gui_icon_wifi, icon_x, l.header_y, GUI_ICON_W, GUI_ICON_H);
-    } else {
-        /* Link down: the same icon with a slash through it. */
-        const size_t icon_x = (cursor > GUI_ICON_W + 2) ? cursor - GUI_ICON_W - 4
-                                                        : l.margin;
-        canvas_draw_icon(c, gui_icon_wifi, icon_x, l.header_y, GUI_ICON_W, GUI_ICON_H);
-        for (size_t d = 0; d < GUI_ICON_H; ++d) {
-            canvas_set_pen(c, 255);
-            canvas_vline(c, icon_x + d, l.header_y + d, 1, 1);
-        }
-        canvas_set_pen(c, 0);
-    }
-    canvas_hline(c, l.margin, l.rule_y,
-                 (g->width > 2 * l.margin) ? g->width - 2 * l.margin : g->width,
-                 l.rule_t);
-
-    /* Rows. */
+    gui_draw_header(c, g, &l);
     for (size_t i = 0; i < g->count; i++) {
         const size_t box_y = l.rows_top + i * l.pitch;
         if (box_y + 4 >= g->height) {
