@@ -26,4 +26,6 @@ gcc $CFLAGS -o "$OUT/menu_daemon" tools/menu_daemon.c tools/menu_state.c tools/m
 gcc $CFLAGS -o "$OUT/panel_menu" tools/panel_menu.c tools/panel_bench.c $CORE -lpthread
 gcc $CFLAGS -shared -fPIC -o "$OUT/libeink_c11.so" tools/menu_state.c tools/menu_state_launch.c $CORE -lpthread
 
-echo "built: $OUT/menu_daemon $OUT/panel_menu $OUT/libeink_c11.so"
+gcc $CFLAGS -o "$OUT/gallery" src/apps/gallery/gallery_main.c     src/apps/gallery/gallery_view.c src/apps/gallery/gallery_scan.c     src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c     src/codec/wubu_inflate.c src/codec/wubu_crc32.c     src/image/image.c src/dither/dither.c src/pack/pack.c src/hw/sam/sam.c     src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_waveform.c     src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_display.c     src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c     src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c -lpthread
+
+echo "built: $OUT/menu_daemon $OUT/panel_menu $OUT/libeink_c11.so $OUT/gallery"
