@@ -17,7 +17,7 @@ CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/
       src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_setup.c src/hw/einkdrv/einkdrv_display.c
       src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c
       src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c
-      src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c"
+      src/hw/sam/sam_uart.c src/hw/sam/sam_frame.c src/hw/sam/sam_decode.c src/hw/sam/sam_lines.c"
 
 . tools/flags.sh   # CFLAGS/INC/WARN: shared with check-tu.sh so the
                    # self-containment check uses the build's own flags
@@ -41,7 +41,7 @@ gcc $CFLAGS -o "$OUT/gallery" \
     src/image/image.c \
     src/io/file_read.c src/dither/dither.c \
     src/pack/pack.c \
-    src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c \
+    src/hw/sam/sam_uart.c src/hw/sam/sam_frame.c src/hw/sam/sam_decode.c src/hw/sam/sam_lines.c \
     src/hw/einkdrv/einkdrv_core.c \
     src/hw/einkdrv/einkdrv_waveform.c \
     src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_setup.c \

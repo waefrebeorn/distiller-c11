@@ -3,15 +3,19 @@
 
 /* sam_internal.h — private to src/hw/sam/. NOT a public header.
  *
- * File map:
- *   sam_uart.c   the port itself: crc, termios, open/close, send
- *   sam_lines.c  the protocol on top: line framing, button decode, monitor thread
+ * File map (each file one responsibility, none needs the others' guts):
+ *   sam_uart.c    the port: termios, open/close, send, CRC-8
+ *   sam_frame.c   the framer: bytes -> complete lines        (no OS)
+ *   sam_decode.c  the decode: a line -> button or info       (no OS)
+ *   sam_lines.c   the monitor thread: poll/read, feeds the framer
  *
  * sam.h stays the only public surface (open/start/send/close + callbacks), so a
- * caller never needs to know the fd exists.
+ * caller never needs to know the fd exists. The two middle files have no OS
+ * dependency at all, which is why the protocol can be tested on a workstation.
  */
 
 #include "sam.h"
+#include "sam_frame.h"
 
 #include <pthread.h>
 #include <stddef.h>
@@ -21,13 +25,7 @@ struct sam {
     int running;
     pthread_t thread;
     sam_callbacks cb;
-    char line[256];
-    size_t line_len;
+    sam_framer framer;
 };
-
-/* One complete line, already stripped of CR/LF. Digits are the button bitmask;
- * anything else is informational. Implemented in sam_lines.c, called by the
- * monitor thread in the same file. */
-void sam_handle_line(sam *s);
 
 #endif /* SAM_INTERNAL_H */

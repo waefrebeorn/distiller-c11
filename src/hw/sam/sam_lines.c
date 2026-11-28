@@ -1,9 +1,10 @@
-/* sam_lines.c — the SAM protocol: line framing, button decode, monitor thread.
+/* sam_lines.c — the monitor thread: the only file in this module that needs POSIX.
  *
- * The RP2040 side sends one line per event. A line of digits is the button
- * bitmask (SAM_BTN_* in sam.h); anything else is informational text passed
- * through untouched. Keeping this apart from the port means the decode can be
- * exercised with a fake fd and no serial hardware.
+ * Its whole job is to move bytes from the port into the framer and turn complete
+ * lines into callbacks. The two decisions worth caring about — where a line ends
+ * (sam_frame.c) and what a line means (sam_decode.c) — are outside, so a bug
+ * report like "the DOWN button sometimes moves twice" is answered by a host test
+ * rather than by watching a panel.
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -11,28 +12,24 @@
 #include "sam_internal.h"
 
 #include <poll.h>
-#include <stdlib.h>
+#include <stdint.h>
 #include <unistd.h>
 
-void sam_handle_line(sam *s)
+#include "sam_decode.h"
+
+static void dispatch(void *user, const char *line)
 {
-    if (s == NULL || s->line_len == 0) {
+    sam *s = user;
+    uint8_t mask = 0;
+    if (sam_decode_button(line, &mask)) {
+        if (s->cb.on_button != NULL) {
+            s->cb.on_button(s, mask, s->cb.user);
+        }
         return;
     }
-    s->line[s->line_len] = '\0';
-    /* digit line = button state bitmask */
-    char *end = NULL;
-    long v = strtol(s->line, &end, 10);
-    if (end != s->line && *end == '\0' && v >= 0 && v <= 255) {
-        if (s->cb.on_button) {
-            s->cb.on_button(s, (uint8_t)v, s->cb.user);
-        }
-    } else {
-        if (s->cb.on_info) {
-            s->cb.on_info(s, s->line, s->cb.user);
-        }
+    if (s->cb.on_info != NULL) {
+        s->cb.on_info(s, line, s->cb.user);
     }
-    s->line_len = 0;
 }
 
 static void *monitor_loop(void *arg)
@@ -41,17 +38,11 @@ static void *monitor_loop(void *arg)
     char buf[64];
     while (s->running) {
         struct pollfd pfd = { .fd = s->fd, .events = POLLIN };
-        int pr = poll(&pfd, 1, 200);
+        const int pr = poll(&pfd, 1, 200);
         if (pr > 0 && (pfd.revents & POLLIN)) {
-            ssize_t n = read(s->fd, buf, sizeof(buf));
+            const ssize_t n = read(s->fd, buf, sizeof(buf));
             if (n > 0) {
-                for (ssize_t i = 0; i < n; ++i) {
-                    if (buf[i] == '\n' || buf[i] == '\r') {
-                        sam_handle_line(s);
-                    } else if (s->line_len < sizeof(s->line) - 1) {
-                        s->line[s->line_len++] = (char)buf[i];
-                    }
-                }
+                (void)sam_framer_feed(&s->framer, buf, (size_t)n, dispatch, s);
             }
         }
     }
@@ -63,6 +54,7 @@ int sam_start(sam *s)
     if (s == NULL || s->running) {
         return -1;
     }
+    sam_framer_init(&s->framer);
     s->running = 1;
     return pthread_create(&s->thread, NULL, monitor_loop, s);
 }
