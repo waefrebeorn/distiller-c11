@@ -26,6 +26,8 @@ struct einkdrv {
     uint8_t last_frame[EPD_FRAME_BYTES];
     uint8_t dirty[EPD_HEIGHT]; /* 1 = row changed (reserved: window gating) */
     int has_frame;             /* last_frame holds a valid baseline */
+    int partial_mode;          /* 1 = partial waveform loaded (init_fast) */
+    int rearm;                 /* re-arm the partial waveform before each drive */
     int partial_count;         /* partial refreshes since last full */
     int full_interval;         /* force a full refresh every N partials */
     long last_full_ms;         /* monotonic ms of the last full refresh */

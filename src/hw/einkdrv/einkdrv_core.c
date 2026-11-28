@@ -101,6 +101,13 @@ einkdrv *einkdrv_create(const einkdrv_ops *ops)
     /* ...but only after this much time, so rapid interactive navigation
      * never flashes the panel mid-scroll. */
     d->full_interval_min_ms = 2000;
+    /* Re-arm the partial waveform before every drive. Measured on the panel:
+     * without it, each one-pass partial leaves its band behind, so walking a
+     * selection down the menu accumulates ghost bands (4 stuck rows after 8
+     * moves); with it, exactly one row inverts and the page stays clean. The
+     * cost is the 0xE0/0xE5/0x50 re-arm, ~180 ms on top of the 430 ms drive
+     * (612 ms measured per frame). */
+    d->rearm = 1;
     d->last_full_ms = einkdrv__now_ms(); /* create counts as a recent full */
     return d;
 }
@@ -122,6 +129,15 @@ int einkdrv_set_pll(einkdrv *d, uint8_t pll)
     if (einkdrv__cmd(d, 0x30) != 0 || einkdrv__data(d, pll) != 0) {
         return -1;
     }
+    return 0;
+}
+
+int einkdrv_set_rearm(einkdrv *d, int enabled)
+{
+    if (d == NULL) {
+        return -1;
+    }
+    d->rearm = enabled ? 1 : 0;
     return 0;
 }
 

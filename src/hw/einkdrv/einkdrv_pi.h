@@ -30,6 +30,10 @@ int einkdrv_pi_init(void);
 /* Partial-LUT fast init (0xE5 0x6E / 0x50 0xD7, the v1 epd_init_part truth). */
 int einkdrv_pi_init_fast(void);
 
+/* Bring a session up the fast way: full init + one white refresh + switch to
+ * the partial waveform. After this, display() is the ~0.43 s path. */
+int einkdrv_pi_boot(void);
+
 /* PLL frame-rate register override (0x30). See einkdrv_set_pll. */
 int einkdrv_pi_set_pll(uint8_t pll);
 
@@ -38,6 +42,10 @@ int einkdrv_pi_display(const uint8_t *frame);
 
 /* Drive only the rows that changed since the last frame. */
 int einkdrv_pi_display_partial(const uint8_t *frame);
+
+/* Re-arm the partial waveform before each drive (default on). See
+ * einkdrv_set_rearm: 0 is the fastest path, 1 is the clean one. */
+int einkdrv_pi_set_rearm(int enabled);
 
 /* Force a full refresh every N partials (ghosting hygiene). 0 disables. */
 int einkdrv_pi_set_full_interval(int interval);

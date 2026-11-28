@@ -90,6 +90,7 @@ int einkdrv_init(einkdrv *d)
         return -1;
     }
     einkdrv__busy_wait(d);
+    d->partial_mode = 0; /* the 4G LUT is loaded: ~5.7 s scans until switched */
     return 0;
 }
 
@@ -115,7 +116,34 @@ int einkdrv_init_fast(einkdrv *d)
     if (einkdrv__cmd(d, 0x50) != 0 || einkdrv__data(d, 0xD7) != 0) {
         return -1;
     }
+    d->partial_mode = 1;
     return 0;
+}
+
+/* Session bring-up: clean slate, then the fast waveform.
+ *
+ * The order matters and is the whole point. The full init loads the 4G LUT —
+ * without it a cold panel is under-driven (grey page). The white refresh gives
+ * a genuine clean slate while the 4G LUT is active, which is the only place a
+ * full-panel flash belongs. Then init_fast switches to the partial waveform, so
+ * every later display() is ~0.43 s instead of ~5.7 s.
+ *
+ * Measured on the v1 panel: init_fast -> display 429 ms, init (4G) -> display
+ * 5742 ms, init_fast again -> 430 ms. A white_refresh() in the middle of a
+ * partial-mode session is what used to drag the controller back into the long
+ * scan (and made navigation look like it lost the last frame). */
+int einkdrv_boot(einkdrv *d)
+{
+    if (d == NULL) {
+        return -1;
+    }
+    if (einkdrv_init(d) != 0) {
+        return -1;
+    }
+    if (einkdrv_white_refresh(d) != 0) {
+        return -1;
+    }
+    return einkdrv_init_fast(d);
 }
 
 int einkdrv_sleep(einkdrv *d)

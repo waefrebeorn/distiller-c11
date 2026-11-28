@@ -100,6 +100,7 @@ int einkdrv_pi_close(void)
 
 int einkdrv_pi_init(void) { return g_drv ? einkdrv_init(g_drv) : -1; }
 int einkdrv_pi_init_fast(void) { return g_drv ? einkdrv_init_fast(g_drv) : -1; }
+int einkdrv_pi_boot(void) { return g_drv ? einkdrv_boot(g_drv) : -1; }
 
 /* PLL frame-rate override (0x30). Default from the v1 LUT is 0x09 (~44Hz). */
 int einkdrv_pi_set_pll(uint8_t pll)
@@ -115,6 +116,11 @@ int einkdrv_pi_display(const uint8_t *frame)
 int einkdrv_pi_display_partial(const uint8_t *frame)
 {
     return g_drv ? einkdrv_display_partial(g_drv, frame) : -1;
+}
+
+int einkdrv_pi_set_rearm(int enabled)
+{
+    return g_drv ? einkdrv_set_rearm(g_drv, enabled) : -1;
 }
 
 int einkdrv_pi_set_full_interval(int interval)

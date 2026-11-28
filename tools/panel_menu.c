@@ -75,6 +75,8 @@ int main(int argc, char **argv)
     int fast = 0;
     int partial = 0;
     int probe = 0;
+    int boot = 0;
+    int rearm = 0;
     int repeat = 1;
     long dwell = 700;
     const char *labels[MAX_ITEMS];
@@ -94,6 +96,10 @@ int main(int argc, char **argv)
             partial = 1;
         } else if (!only_labels && strcmp(argv[i], "--probe") == 0) {
             probe = 1;
+        } else if (!only_labels && strcmp(argv[i], "--boot") == 0) {
+            boot = 1;
+        } else if (!only_labels && strcmp(argv[i], "--rearm") == 0) {
+            rearm = 1;
 
         } else if (!only_labels && strcmp(argv[i], "-r") == 0 && i + 1 < argc) {
             repeat = atoi(argv[++i]);
@@ -144,7 +150,17 @@ int main(int argc, char **argv)
         pack_free(p);
         return 2;
     }
-    if (einkdrv_pi_init() != 0) {
+    if (boot) {
+        const long tb = now_ms();
+        if (einkdrv_pi_boot() != 0) {
+            fprintf(stderr, "einkdrv_pi_boot failed\n");
+            einkdrv_pi_close();
+            free(packed);
+            pack_free(p);
+            return 2;
+        }
+        printf("boot (full init + white refresh + partial): %ld ms\n", now_ms() - tb);
+    } else if ((fast ? einkdrv_pi_init_fast() : einkdrv_pi_init()) != 0) {
         fprintf(stderr, "einkdrv_pi_init failed\n");
         einkdrv_pi_close();
         free(packed);
@@ -210,6 +226,9 @@ int main(int argc, char **argv)
                 break;
             }
             const long t0 = now_ms();
+            if (rearm) {
+                einkdrv_pi_init_fast(); /* re-arm the partial waveform per frame */
+            }
             const int drc = fast ? einkdrv_pi_display(packed)
                                  : einkdrv_pi_display_partial(packed);
             const long dt = now_ms() - t0;

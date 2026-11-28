@@ -108,6 +108,13 @@ int einkdrv_display_partial(einkdrv *d, const uint8_t *frame)
         (void)x1;
         (void)y1;
     }
+    /* A one-pass partial drive on this UC8253 does not fully re-drive the
+     * waveform state; the next frame inherits residue. Re-arming first is what
+     * makes each frame land clean (measured: 612 ms with, 430 ms without, and
+     * without it 8 menu moves leave 4 ghost bands). */
+    if (d->rearm && einkdrv_init_fast(d) != 0) {
+        return -1;
+    }
     return einkdrv_display(d, frame);
 }
 
@@ -181,6 +188,14 @@ int einkdrv_white_refresh(einkdrv *d)
     if (d == NULL) {
         return -1;
     }
+    /* A white refresh is a full-panel transition: it belongs on the 4G
+     * waveform. Doing it while the partial waveform is loaded drags the
+     * controller into the ~5.7 s scan for every later frame (measured), so
+     * switch to the full LUT first and back to partial afterwards. */
+    const int was_partial = d->partial_mode;
+    if (was_partial && einkdrv_init(d) != 0) {
+        return -1;
+    }
     /* Drive old=BLACK to new=WHITE: every particle crosses a real state
      * change, so the panel really is clean white afterwards and last_frame=
      * white is then the truth. */
@@ -197,6 +212,9 @@ int einkdrv_white_refresh(einkdrv *d)
     }
     einkdrv__commit(d, white);
     d->partial_count = 0;
+    if (was_partial && einkdrv_init_fast(d) != 0) {
+        return -1; /* partial mode is what the session expects */
+    }
     return 0;
 }
 

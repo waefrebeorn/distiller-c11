@@ -57,11 +57,24 @@ int einkdrv_init(einkdrv *d);
 /* Fast init (0xE0/0xE5 for partial refresh). */
 int einkdrv_init_fast(einkdrv *d);
 
+/* Boot a session: full init (loads the 4G LUT, the only way to drive a cold
+ * panel properly), one genuine white refresh for a clean slate, then switch
+ * to the partial waveform. After this every display() is the ~0.43 s
+ * no-flash path instead of the 5.7 s 4G scan, and the panel is known white.
+ * Returns 0 on success. */
+int einkdrv_boot(einkdrv *d);
+
 /* Set the PLL frame-rate register (0x30). Default 0x09 (~44Hz); up to
  * 200Hz supported (0x0A=50, 0x0C=67, 0x0E=100, 0x10=200). Faster frame
  * rate = same waveform in fewer ms, at the cost of per-phase drive
  * time (verify contrast/ghosting). Panel must be powered first. */
 int einkdrv_set_pll(einkdrv *d, uint8_t pll);
+
+/* Re-arm the partial waveform before each partial drive (default 1). One
+ * without re-arm leaves residue, so a moving selection accumulates ghost
+ * bands; with it each frame lands clean at ~612 ms vs ~430 ms. 0 = fastest
+ * path, only safe when frames change everywhere (animation). */
+int einkdrv_set_rearm(einkdrv *d, int enabled);
 
 /* Set the full-refresh interval for the ghosting-hygiene path: force a
  * full refresh every N partial refreshes (default 5). 0 disables. */
