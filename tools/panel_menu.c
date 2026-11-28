@@ -74,6 +74,7 @@ int main(int argc, char **argv)
     int sweep = 0;
     int fast = 0;
     int partial = 0;
+    int probe = 0;
     int repeat = 1;
     long dwell = 700;
     const char *labels[MAX_ITEMS];
@@ -91,6 +92,9 @@ int main(int argc, char **argv)
             fast = 1;
         } else if (!only_labels && strcmp(argv[i], "--partial") == 0) {
             partial = 1;
+        } else if (!only_labels && strcmp(argv[i], "--probe") == 0) {
+            probe = 1;
+
         } else if (!only_labels && strcmp(argv[i], "-r") == 0 && i + 1 < argc) {
             repeat = atoi(argv[++i]);
             if (repeat < 1) repeat = 1;
@@ -149,7 +153,30 @@ int main(int argc, char **argv)
     }
 
     int rc = 0;
-    if (!sweep) {
+    if (probe) {
+        /* Which waveform is actually in the controller? Time one display after
+         * each init variant; the 4G scan is ~5.8 s, the partial waveform is
+         * the ~0.5 s path v1 uses. */
+        if (render(items, n, sel, packed) != 0) {
+            rc = 2;
+        }
+        struct { const char *name; int (*init_fn)(void); } seq[] = {
+            {"init_fast", einkdrv_pi_init_fast},
+            {"init (4G)", einkdrv_pi_init},
+            {"init_fast", einkdrv_pi_init_fast},
+            {"init_fast", einkdrv_pi_init_fast},
+        };
+        for (size_t k = 0; k < sizeof(seq) / sizeof(seq[0]) && rc == 0; k++) {
+            if (seq[k].init_fn() != 0) { rc = 2; break; }
+            /* toggle a row so the frame is never identical */
+            items[0].label[0] = (items[0].label[0] == 'A') ? 'B' : 'A';
+            if (render(items, n, sel, packed) != 0) { rc = 2; break; }
+            const long t0 = now_ms();
+            if (einkdrv_pi_display(packed) != 0) { rc = 2; break; }
+            printf("%-10s -> display %ld ms\n", seq[k].name, now_ms() - t0);
+            fflush(stdout);
+        }
+    } else if (!sweep) {
         int disp;
         if (render(items, n, sel, packed) != 0) {
             disp = -1;
