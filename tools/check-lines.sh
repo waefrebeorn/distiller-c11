@@ -16,10 +16,13 @@
 # prose on purpose (einkdrv.h is 134 lines of contract and 2 includes).
 #
 # Allowlisted on purpose, not by accident:
-#   src/codec/wubu_inflate.c      vendored from WuBuOS, upstream is the truth;
-#                                 splitting it would diverge from the source
 #   src/neon/neon_dot_q4k_q8k.c   one SIMD kernel, split only if the ISA split
 #                                 is real
+# wubu_inflate.c used to be here ("vendored from WuBuOS, splitting would diverge from
+# the source"). It was split anyway, into bits/inline, huff, block, driver and gzip
+# wrapper, and the decode output was proven identical over a corpus zlib itself
+# wrote -- so the exemption was hiding a file that could be small, not a file that
+# had to be large.
 # Everything else is expected to be a single responsibility small enough to hold
 # in one context window.
 
@@ -30,8 +33,7 @@ set -u
 MAX=${1:-160}
 HMAX=${HMAX:-150}
 HINC_MAX=${HINC_MAX:-8}
-ALLOW="src/codec/wubu_inflate.c
-src/neon/neon_dot_q4k_q8k.c"
+ALLOW="src/neon/neon_dot_q4k_q8k.c"
 
 is_allowed() {
     for a in $ALLOW; do

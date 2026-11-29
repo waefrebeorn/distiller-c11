@@ -16,7 +16,7 @@ add_compile_options(-Wall -Wextra)
 add_library(distiller_c11 STATIC
   src/io/file_read.c src/io/netpbm.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c
   src/pack/pack.c
-  src/image/image.c src/apps/gallery/png_chunk.c src/apps/gallery/png_sig.c src/apps/gallery/png_idat.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c
+  src/image/image.c src/apps/gallery/png_chunk.c src/apps/gallery/png_sig.c src/apps/gallery/png_idat.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_huff.c src/codec/wubu_block.c src/codec/wubu_gunzip.c src/codec/wubu_crc32.c
   src/compose/compose_core.c
   src/compose/compose_text.c
   src/compose/compose_font.c

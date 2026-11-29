@@ -65,13 +65,15 @@ done
 # The dump writers: three files used to hand-roll these headers.
 # The launch command rules: pure string policy, no process spawned.
 [ -f tests/test_menu_launch_cmd.c ] && run_opt test_menu_launch_cmd tests/test_menu_launch_cmd.c tools/menu_launch_cmd.c
+# The inflater, against streams real zlib wrote.
+[ -f tests/test_zlib.c ] && run_opt test_zlib tests/test_zlib.c src/codec/wubu_inflate.c src/codec/wubu_huff.c src/codec/wubu_block.c src/codec/wubu_gunzip.c
 [ -f tests/test_netpbm.c ] && run test_netpbm tests/test_netpbm.c
 [ -f tests/test_baseline.c ] && run test_baseline tests/test_baseline.c
 [ -f tests/test_file_read.c ] && run_opt test_file_read tests/test_file_read.c
 [ -f tests/test_tool_opts.c ] && run_opt test_tool_opts tests/test_tool_opts.c tools/panel_menu_opts.c tools/dump_frame_opts.c
 [ -f tests/test_menu_config.c ] && run_opt test_menu_config tests/test_menu_config.c tools/menu_config.c
-[ -f tests/test_gallery.c ] && run_opt test_gallery tests/test_gallery.c src/apps/gallery/gallery_options.c src/apps/gallery/gallery_scan.c src/apps/gallery/gallery_view.c src/apps/gallery/png_chunk.c src/apps/gallery/png_sig.c src/apps/gallery/png_idat.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c
-[ -f tests/test_png.c ] && run_opt test_png tests/test_png.c src/apps/gallery/png_chunk.c src/apps/gallery/png_sig.c src/apps/gallery/png_idat.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c
+[ -f tests/test_gallery.c ] && run_opt test_gallery tests/test_gallery.c src/apps/gallery/gallery_options.c src/apps/gallery/gallery_scan.c src/apps/gallery/gallery_view.c src/apps/gallery/png_chunk.c src/apps/gallery/png_sig.c src/apps/gallery/png_idat.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_huff.c src/codec/wubu_block.c src/codec/wubu_gunzip.c
+[ -f tests/test_png.c ] && run_opt test_png tests/test_png.c src/apps/gallery/png_chunk.c src/apps/gallery/png_sig.c src/apps/gallery/png_idat.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_huff.c src/codec/wubu_block.c src/codec/wubu_gunzip.c
 [ -f tests/test_neon_dot.c ] && run_opt test_neon_dot tests/test_neon_dot.c src/neon/neon_dot.c src/neon/neon_dot_q4k_q8k.c
 # the driver wire stream must not change across refactors of its TUs
 if ! $CC $BASE -static -o "$OUT/drv_stream.exe" tools/drv_stream.c tools/drv_stream_rec.c src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_io.c src/hw/einkdrv/einkdrv_baseline.c src/hw/einkdrv/einkdrv_waveform.c src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_setup.c src/hw/einkdrv/einkdrv_display.c src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c src/codec/wubu_crc32.c 2>"$OUT/drv_stream.build"; then
