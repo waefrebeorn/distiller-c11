@@ -26,7 +26,9 @@
 #include "apps/gallery/gallery_scan.h"
 #include "apps/gallery/gallery_view.h"
 
-static int failures;
+#include "test_harness.h"
+#include "fixtures_test_png.h"
+
 
 /* mkdir differs by platform: one argument on Windows, two on POSIX. */
 static void make_dir(const char *path)
@@ -38,28 +40,8 @@ static void make_dir(const char *path)
 #endif
 }
 
-#define CHECK(cond, msg)                                                       \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
-            printf("FAIL: %s\n", msg);                                         \
-            failures++;                                                        \
-        }                                                                      \
-    } while (0)
-
 /* 4x3 RGB PNG, the same bytes test_png decodes: left column black, right
  * column white, middle column grey. */
-static const unsigned char TEST_PNG[] = {
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00,
-    0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x04,
-    0x00, 0x00, 0x00, 0x03, 0x08, 0x02, 0x00, 0x00, 0x00, 0x3B,
-    0x96, 0x39, 0x91, 0x00, 0x00, 0x00, 0x25, 0x49, 0x44, 0x41,
-    0x54, 0x78, 0xDA, 0x63, 0xF8, 0xCF, 0xC0, 0xC0, 0x00, 0xC6,
-    0x40, 0x00, 0xA4, 0x18, 0x1A, 0x1A, 0x1A, 0x40, 0x0C, 0x20,
-    0xE6, 0x12, 0x91, 0xD3, 0x30, 0xB2, 0x71, 0x0B, 0x88, 0x3A,
-    0x91, 0x62, 0x04, 0x00, 0x29, 0xC4, 0x0E, 0x97, 0xCF, 0xE6,
-    0xF8, 0x57, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
-    0xAE, 0x42, 0x60, 0x82,
-};
 
 static void test_options(void)
 {
@@ -229,10 +211,5 @@ int main(void)
     test_options();
     test_scan();
     test_render();
-    if (failures == 0) {
-        printf("test_gallery: ALL PASS\n");
-        return 0;
-    }
-    printf("test_gallery: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_gallery");
 }

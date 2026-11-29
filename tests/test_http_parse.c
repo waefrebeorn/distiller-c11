@@ -11,15 +11,8 @@
 
 #include "menu_http_parse.h"
 
-static int failures;
+#include "test_harness.h"
 
-#define CHECK(cond, msg)                                                       \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
-            printf("FAIL: %s\n", msg);                                         \
-            failures++;                                                        \
-        }                                                                      \
-    } while (0)
 
 /* The path is extracted in place, so each case needs its own buffer. */
 static char *path_of(const char *head)
@@ -80,10 +73,5 @@ int main(void)
                   strcmp(name, "abc") == 0, "btn truncates instead of overflowing");
     }
 
-    if (failures == 0) {
-        printf("test_http_parse: ALL PASS\n");
-        return 0;
-    }
-    printf("test_http_parse: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_http_parse");
 }

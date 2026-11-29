@@ -5,14 +5,8 @@
 
 #include "image/image.h"
 
-static int failures = 0;
+#include "test_harness.h"
 
-#define CHECK(cond, msg) do { \
-    if (!(cond)) { \
-        fprintf(stderr, "FAIL: %s (line %d)\n", msg, __LINE__); \
-        failures++; \
-    } \
-} while (0)
 
 int main(void)
 {
@@ -69,10 +63,5 @@ int main(void)
     image_rotate180(r2x3, 3, 2, r180);
     CHECK(r180[0] == 6 && r180[5] == 1, "rot180 ends");
 
-    if (failures == 0) {
-        printf("test_image: ALL PASS\n");
-        return 0;
-    }
-    printf("test_image: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_image");
 }

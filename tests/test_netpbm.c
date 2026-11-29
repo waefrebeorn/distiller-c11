@@ -15,15 +15,8 @@
 
 #include "io/netpbm.h"
 
-static int failures;
+#include "test_harness.h"
 
-#define CHECK(cond, msg)                                                       \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
-            printf("FAIL: %s\n", msg);                                         \
-            failures++;                                                        \
-        }                                                                      \
-    } while (0)
 
 static size_t slurp(const char *path, unsigned char *buf, size_t cap)
 {
@@ -97,10 +90,5 @@ int main(void)
     }
 
     free(buf);
-    if (failures == 0) {
-        printf("test_netpbm: ALL PASS\n");
-        return 0;
-    }
-    printf("test_netpbm: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_netpbm");
 }

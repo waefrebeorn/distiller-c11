@@ -12,16 +12,18 @@
 
 #include "menu_launch_cmd.h"
 
-static int failures;
+#include "test_harness.h"
 
+/* This suite's only bespoke assertion: build a command line and compare it, with
+ * the call site reporting itself on failure. */
 #define CHECK_CMD(script, prefix, python, want)                                \
     do {                                                                       \
-        char out[512] = "";                                                    \
-        const int rc = menu_launch_cmd_build(out, sizeof(out), script, prefix,  \
-                                             python);                          \
-        if (rc != 0 || strcmp(out, want) != 0) {                               \
-            printf("FAIL: %s -> '%s' (want '%s', rc=%d)\n", script, out, want,  \
-                   rc);                                                        \
+        char out_[512] = "";                                                   \
+        const int rc_ = menu_launch_cmd_build(out_, sizeof(out_), script,       \
+                                             prefix, python);                  \
+        if (rc_ != 0 || strcmp(out_, want) != 0) {                             \
+            printf("FAIL %s:%d: %s -> '%s' (want '%s', rc=%d)\n", __FILE__,     \
+                   __LINE__, script, out_, want, rc_);                         \
             failures++;                                                        \
         }                                                                      \
     } while (0)
@@ -68,10 +70,5 @@ int main(void)
         }
     }
 
-    if (failures == 0) {
-        printf("test_menu_launch_cmd: ALL PASS\n");
-        return 0;
-    }
-    printf("test_menu_launch_cmd: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_menu_launch_cmd");
 }

@@ -15,15 +15,8 @@
 #include "dump_frame_opts.h"
 #include "panel_menu_opts.h"
 
-static int failures;
+#include "test_harness.h"
 
-#define CHECK(cond, msg)                                                       \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
-            printf("FAIL: %s\n", msg);                                         \
-            failures++;                                                        \
-        }                                                                      \
-    } while (0)
 
 static void test_panel_menu(void)
 {
@@ -80,10 +73,5 @@ int main(void)
 {
     test_panel_menu();
     test_dump_frame();
-    if (failures == 0) {
-        printf("test_tool_opts: ALL PASS\n");
-        return 0;
-    }
-    printf("test_tool_opts: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_tool_opts");
 }

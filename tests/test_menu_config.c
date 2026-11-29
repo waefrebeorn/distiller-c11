@@ -16,15 +16,8 @@
 
 #include "menu_config.h"
 
-static int failures;
+#include "test_harness.h"
 
-#define CHECK(cond, msg)                                                       \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
-            printf("FAIL: %s\n", msg);                                         \
-            failures++;                                                        \
-        }                                                                      \
-    } while (0)
 
 static void write_text(const char *path, const char *text)
 {
@@ -152,10 +145,5 @@ int main(void)
     test_real_registry();
     test_cap();
     test_missing_registry();
-    if (failures == 0) {
-        printf("test_menu_config: ALL PASS\n");
-        return 0;
-    }
-    printf("test_menu_config: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_menu_config");
 }

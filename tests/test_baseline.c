@@ -16,15 +16,8 @@
 
 #include "hw/einkdrv/einkdrv_baseline.h"
 
-static int failures;
+#include "test_harness.h"
 
-#define CHECK(cond, msg)                                                       \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
-            printf("FAIL: %s\n", msg);                                         \
-            failures++;                                                        \
-        }                                                                      \
-    } while (0)
 
 #define N 4096 /* a stand-in for EPD_FRAME_BYTES: the cache is size-agnostic */
 
@@ -116,10 +109,5 @@ int main(void)
     unlink(path);
     einkdrv_baseline_set_path(NULL);
 
-    if (failures == 0) {
-        printf("test_baseline: ALL PASS\n");
-        return 0;
-    }
-    printf("test_baseline: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_baseline");
 }

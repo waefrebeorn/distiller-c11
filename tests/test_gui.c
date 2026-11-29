@@ -6,14 +6,8 @@
 #include "ui/gui/gui.h"
 #include "eink/eink.h"
 
-static int failures = 0;
+#include "test_harness.h"
 
-#define CHECK(cond, msg) do { \
-    if (!(cond)) { \
-        fprintf(stderr, "FAIL: %s (line %d)\n", msg, __LINE__); \
-        failures++; \
-    } \
-} while (0)
 
 int main(void)
 {
@@ -143,10 +137,5 @@ int main(void)
     gui_shell_free(g);
     CHECK(gui_shell_selected(NULL) == 0, "null selected safe");
 
-    if (failures == 0) {
-        printf("test_gui: ALL PASS\n");
-        return 0;
-    }
-    printf("test_gui: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_gui");
 }

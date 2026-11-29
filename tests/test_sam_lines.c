@@ -17,19 +17,12 @@
 #include "sam_decode.h"
 #include "sam_frame.h"
 
-static int failures;
+#include "test_harness.h"
+
 static int buttons[8];
 static int button_count;
 static int info_count;
 static char last_info[512];
-
-#define CHECK(cond, msg)                                                       \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
-            printf("FAIL: %s\n", msg);                                         \
-            failures++;                                                        \
-        }                                                                      \
-    } while (0)
 
 static void on_line(void *user, const char *line)
 {
@@ -151,10 +144,5 @@ int main(void)
         CHECK(sam_decode_button("4x", &m) == 0, "decode trailing garbage refused");
     }
 
-    if (failures == 0) {
-        printf("test_sam_lines: ALL PASS\n");
-        return 0;
-    }
-    printf("test_sam_lines: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_sam_lines");
 }

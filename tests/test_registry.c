@@ -5,14 +5,8 @@
 
 #include "ui/registry/registry.h"
 
-static int failures = 0;
+#include "test_harness.h"
 
-#define CHECK(cond, msg) do { \
-    if (!(cond)) { \
-        fprintf(stderr, "FAIL: %s (line %d)\n", msg, __LINE__); \
-        failures++; \
-    } \
-} while (0)
 
 int main(void)
 {
@@ -92,10 +86,5 @@ int main(void)
         registry_free(c);
     }
 
-    if (failures == 0) {
-        printf("test_registry: ALL PASS\n");
-        return 0;
-    }
-    printf("test_registry: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_registry");
 }

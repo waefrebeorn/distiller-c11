@@ -6,14 +6,8 @@
 
 #include "hw/einkdrv/einkdrv.h"
 
-static int failures = 0;
+#include "test_harness.h"
 
-#define CHECK(cond, msg) do { \
-    if (!(cond)) { \
-        fprintf(stderr, "FAIL: %s (line %d)\n", msg, __LINE__); \
-        failures++; \
-    } \
-} while (0)
 
 /* --- recording transport --- */
 static uint8_t seq[65536];
@@ -131,10 +125,5 @@ int main(void)
     CHECK(einkdrv_lut_all[0] == 0x01, "LUT starts 0x01");
 
     einkdrv_free(d);
-    if (failures == 0) {
-        printf("test_einkdrv: ALL PASS\n");
-        return 0;
-    }
-    printf("test_einkdrv: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_einkdrv");
 }

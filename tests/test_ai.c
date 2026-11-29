@@ -6,14 +6,8 @@
 
 #include "ai/ai.h"
 
-static int failures = 0;
+#include "test_harness.h"
 
-#define CHECK(cond, msg) do { \
-    if (!(cond)) { \
-        fprintf(stderr, "FAIL: %s (line %d)\n", msg, __LINE__); \
-        failures++; \
-    } \
-} while (0)
 
 /* --- fake recognizer: echoes a fixed transcript --- */
 static char *fake_recognize(const int16_t *pcm, size_t nframes,
@@ -101,10 +95,5 @@ int main(void)
           "null out");
     tts_free(t);
 
-    if (failures == 0) {
-        printf("test_ai: ALL PASS\n");
-        return 0;
-    }
-    printf("test_ai: %d FAILURES\n", failures);
-    return 1;
+    return TEST_END("test_ai");
 }
