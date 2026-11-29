@@ -5,6 +5,7 @@
  * wubu_inflate.c because it is two bytes and belongs with its caller.
  */
 
+#include "wubu_crc32.h"
 #include "wubu_zlib.h"
 
 /* The raw driver, shared with wubu_inflate.c through the public surface. */
@@ -64,12 +65,25 @@ int wubu_gunzip(const uint8_t *src, uint32_t slen,
     }
     if (pos > slen) return -1;
 
-    /* raw DEFLATE body from pos; trailer is the last 8 bytes */
+    /* raw DEFLATE body from pos; trailer is the last 8 bytes: CRC32 + ISIZE */
     uint32_t body_end = slen - 8;
     if (pos > body_end) return -1;
     uint32_t consumed = 0;
     int rc = wubu_inflate_raw(src + pos, body_end - pos, dst, dcap, out_len, &consumed);
     if (rc != 0) return rc;
-    if (src_consumed) *src_consumed = pos + consumed + 8;  /* gzip body + trailer */
+
+    /* The trailer was described as read but never checked. Verify both halves:
+     * the CRC32 of the decoded bytes, and ISIZE, which catches a truncated output
+     * that still checksums because nothing else noticed the missing tail. */
+    {
+        const uint8_t *t = src + body_end;
+        const uint32_t want_crc = (uint32_t)t[0] | ((uint32_t)t[1] << 8) |
+                                  ((uint32_t)t[2] << 16) | ((uint32_t)t[3] << 24);
+        const uint32_t want_size = (uint32_t)t[4] | ((uint32_t)t[5] << 8) |
+                                   ((uint32_t)t[6] << 16) | ((uint32_t)t[7] << 24);
+        if (src_consumed) *src_consumed = pos + consumed + 8; /* body + trailer */
+        if (wubu_crc32(dst, *out_len) != want_crc) return -3;
+        if ((*out_len & 0xffffffffu) != want_size) return -3;
+    }
     return 0;
 }

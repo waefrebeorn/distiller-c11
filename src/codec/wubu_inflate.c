@@ -79,9 +79,14 @@ int wubu_inflate_raw(const uint8_t *src, uint32_t slen,
 
 /*
  * Full zlib stream: 2-byte header (CMF+FLG) | raw DEFLATE | adler32.
- * We validate the header, run raw inflate, then (optionally) skip the
- * trailing adler32. The CM field must be 8 (deflate) and the CINFO field
- * must be <= 7 (32K window).
+ * The CM field must be 8 (deflate) and the CINFO field must be <= 7 (32K window).
+ *
+ * The trailer is verified when it is present. It used to be skipped, which meant a
+ * corrupt member decoded into plausible garbage and returned success -- a checksum
+ * nobody checks is worse than no checksum, because callers were told integrity was
+ * covered. A stream that simply ends without a trailer is still accepted (the
+ * caller may be feeding a body it already framed), so -3 means "trailer present and
+ * wrong", which is a different thing from -1 "malformed".
  */
 int wubu_inflate(const uint8_t *src, uint32_t slen,
                  uint8_t *dst, uint32_t dcap,
@@ -97,9 +102,18 @@ int wubu_inflate(const uint8_t *src, uint32_t slen,
     uint32_t consumed = 0;
     int rc = inflate_raw(src + 2, slen - 2, dst, dcap, out_len, &consumed);
     if (rc != 0) return rc;
-    /* skip the 4-byte adler32 trailer if it fits */
     uint32_t total = 2 + consumed;
-    if (total + 4 <= slen) total += 4;   /* adler32 present */
+    if (total + 4 <= slen) {
+        const uint8_t *t = src + total;
+        const uint32_t want = ((uint32_t)t[0] << 24) | ((uint32_t)t[1] << 16) |
+                              ((uint32_t)t[2] << 8) | (uint32_t)t[3];
+        const uint32_t got = wubu_adler32(dst, *out_len);
+        total += 4;
+        if (want != got) {
+            if (src_consumed) *src_consumed = total;
+            return -3;                 /* checksum present and wrong */
+        }
+    }
     if (src_consumed) *src_consumed = total;
     return 0;
 }

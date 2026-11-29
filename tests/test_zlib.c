@@ -162,6 +162,79 @@ static void check_refusals(void)
               "a too-small destination is refused");
 }
 
+static void check_checksum(void)
+{
+    /* A stored block, so a flipped byte in the body changes the decoded output
+     * without changing the stream's structure: exactly the corruption a checksum
+     * exists for. Before the trailer was verified this returned 0. */
+    unsigned char buf[sizeof(stored_z)];
+    unsigned char out[128];
+    uint32_t out_len = 0, used = 0;
+
+    memcpy(buf, stored_z, sizeof(stored_z));
+    buf[10] ^= 0x01;                       /* first payload byte, after the header */
+    CHECK_INT(wubu_inflate(buf, sizeof(buf), out, sizeof(out), &out_len, &used), -3,
+              "a corrupt payload fails the adler32");
+
+    /* and the trailer itself: body intact, checksum byte wrong */
+    memcpy(buf, stored_z, sizeof(stored_z));
+    buf[sizeof(buf) - 1] ^= 0x01;
+    CHECK_INT(wubu_inflate(buf, sizeof(buf), out, sizeof(out), &out_len, &used), -3,
+              "a corrupt adler32 is caught");
+
+    /* a stream whose trailer is simply absent is still accepted: that is a caller
+     * handing over a body it already framed, not corruption */
+    CHECK_INT(wubu_inflate(stored_z, sizeof(stored_z) - 4, out, sizeof(out), &out_len,
+                           &used), 0, "a stream with no trailer decodes");
+}
+
+/* 74 bytes of gzip, written by the reference encoder with mtime 0 */
+static const unsigned char gz_stream[] = {
+    0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x4b, 0xaf,
+    0xca, 0x2c, 0x50, 0x28, 0x29, 0x4a, 0xcc, 0xcc, 0x49, 0x2d, 0xb2, 0x52,
+    0x48, 0x2e, 0x4a, 0x36, 0x36, 0x52, 0x48, 0xcc, 0x4b, 0x51, 0xc8, 0x2c,
+    0xce, 0xac, 0x4a, 0x55, 0x48, 0x2c, 0x4a, 0x55, 0x48, 0xce, 0x48, 0x4d,
+    0xce, 0x4e, 0x4d, 0xd1, 0x51, 0xc8, 0xcb, 0x2f, 0x51, 0x28, 0xce, 0xce,
+    0x2c, 0x28, 0x48, 0x4d, 0x01, 0x00, 0xac, 0xbe, 0x38, 0xfc, 0x36, 0x00,
+    0x00, 0x00,
+};
+static const unsigned char gz_raw[] = {
+    0x67, 0x7a, 0x69, 0x70, 0x20, 0x74, 0x72, 0x61, 0x69, 0x6c, 0x65, 0x72,
+    0x3a, 0x20, 0x63, 0x72, 0x63, 0x33, 0x32, 0x20, 0x61, 0x6e, 0x64, 0x20,
+    0x69, 0x73, 0x69, 0x7a, 0x65, 0x20, 0x61, 0x72, 0x65, 0x20, 0x63, 0x68,
+    0x65, 0x63, 0x6b, 0x65, 0x64, 0x2c, 0x20, 0x6e, 0x6f, 0x74, 0x20, 0x73,
+    0x6b, 0x69, 0x70, 0x70, 0x65, 0x64,
+};
+
+static void check_gzip(void)
+{
+    unsigned char buf[sizeof(gz_stream)];
+    unsigned char out[256];
+    uint32_t out_len = 0, used = 0;
+
+    CHECK_INT(wubu_gunzip(gz_stream, sizeof(gz_stream), out, sizeof(out), &out_len,
+                          &used), 0, "gzip decodes");
+    CHECK_INT(out_len, sizeof(gz_raw), "gzip output length");
+    CHECK(out_len == sizeof(gz_raw) &&
+              memcmp(out, gz_raw, sizeof(gz_raw)) == 0, "gzip output bytes");
+
+    /* the CRC32 half of the trailer */
+    memcpy(buf, gz_stream, sizeof(gz_stream));
+    buf[sizeof(buf) - 8] ^= 0x01;
+    CHECK_INT(wubu_gunzip(buf, sizeof(buf), out, sizeof(out), &out_len, &used), -3,
+              "a corrupt gzip crc is caught");
+
+    /* the ISIZE half: catches output that is short but checksums over what it has */
+    memcpy(buf, gz_stream, sizeof(gz_stream));
+    buf[sizeof(buf) - 4] ^= 0x01;
+    CHECK_INT(wubu_gunzip(buf, sizeof(buf), out, sizeof(out), &out_len, &used), -3,
+              "a corrupt gzip isize is caught");
+
+    /* too short to hold a header and a trailer */
+    CHECK_INT(wubu_gunzip(gz_stream, 17, out, sizeof(out), &out_len, &used), -1,
+              "a 17-byte gzip is refused");
+}
+
 int main(void)
 {
     check_stream("stored", stored_z, sizeof(stored_z), stored_raw,
@@ -174,6 +247,8 @@ int main(void)
                  sizeof(runs_raw));
     check_raw_deflate();
     check_refusals();
+    check_checksum();
+    check_gzip();
 
     /* adler32, the zlib trailer: known values, so the check has something to check
      * against when the wrapper starts verifying it */

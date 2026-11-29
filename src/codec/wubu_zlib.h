@@ -49,7 +49,13 @@ int wubu_inflate_raw(const uint8_t *src, uint32_t slen,
 
 /*
  * Full zlib stream (header + raw DEFLATE + adler32). Used by ZIP members
- * (method 8) and UDIF zlb chunks. Same contract as wubu_inflate_raw.
+ * (method 8) and UDIF zlb chunks. Same contract as wubu_inflate_raw, plus:
+ *
+ * Returns -3 when the trailer is present and does not match the decoded bytes.
+ * The adler32 IS verified — it used to be skipped, which meant a corrupt member
+ * decoded into plausible garbage and returned success. A stream that ends with no
+ * trailer at all is still accepted, because a caller may hand over a body it has
+ * already framed.
  */
 int wubu_inflate(const uint8_t *src, uint32_t slen,
                  uint8_t *dst, uint32_t dcap,
