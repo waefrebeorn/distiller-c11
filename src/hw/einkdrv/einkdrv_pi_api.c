@@ -108,6 +108,11 @@ int einkdrv_pi_set_pll(uint8_t pll)
     return g_drv ? einkdrv_set_pll(g_drv, pll) : -1;
 }
 
+int einkdrv_pi_has_baseline(void)
+{
+    return einkdrv_has_baseline(g_drv);
+}
+
 int einkdrv_pi_display(const uint8_t *frame)
 {
     return g_drv ? einkdrv_display(g_drv, frame) : -1;

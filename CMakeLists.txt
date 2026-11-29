@@ -23,7 +23,7 @@ add_library(distiller_c11 STATIC
   src/compose/compose_draw.c src/compose/compose_bitmap.c
   src/eink/eink.c
   src/ui/input/appkeys.c src/hw/sam/sam_uart.c src/hw/sam/sam_lines.c
-  src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_io.c
+  src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_io.c src/hw/einkdrv/einkdrv_baseline.c
   src/hw/einkdrv/einkdrv_waveform.c
   src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_setup.c
   src/hw/einkdrv/einkdrv_display.c

@@ -36,7 +36,16 @@ int gallery_present(gallery_visit *v)
         }
         return 2;
     }
-    if (v->show && gallery_first_paint(v->frame, v->o->wave) != 0) {
+    /* A partial first paint is only correct when we know what the glass holds.
+     * Without a recorded baseline (first run after a power cycle, cache deleted)
+     * the honest move is the slate, even if the caller asked for speed. */
+    gallery_wave wave = v->o->wave;
+    if (wave == GALLERY_WAVE_FAST && !einkdrv_pi_has_baseline()) {
+        fprintf(stderr, "gallery: no baseline recorded, slating first"); 
+        fprintf(stderr, "\n");
+        wave = GALLERY_WAVE_BOOT;
+    }
+    if (v->show && gallery_first_paint(v->frame, wave) != 0) {
         fprintf(stderr, "gallery: first paint failed\n");
         einkdrv_pi_close();
         return 2;

@@ -11,6 +11,8 @@
 
 #include "port/now.h"
 
+#include "einkdrv_baseline.h"
+
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -25,6 +27,13 @@ einkdrv *einkdrv_create(const einkdrv_ops *ops)
         return NULL;
     }
     d->ops = *ops;
+    /* If a previous session recorded what it drove, that is the panel's real
+     * page and every partial transition computed against it is correct. Without
+     * it, oldData starts all-black, exactly like the SDK, and callers must slate
+     * before their first paint (that is what boot() is for). */
+    if (einkdrv_baseline_load(d->last_frame, EPD_FRAME_BYTES)) {
+        d->baseline_known = 1;
+    }
     /* Match the SDK exactly: oldData starts ALL-BLACK with a valid baseline
      * (pic_display writes 0x10 = oldData, 0x13 = new_data), so the first
      * display drives black -> content, which is how the panel really boots
@@ -45,6 +54,11 @@ einkdrv *einkdrv_create(const einkdrv_ops *ops)
     d->rearm = 1;
     d->last_full_ms = now_ms(); /* create counts as a recent full */
     return d;
+}
+
+int einkdrv_has_baseline(const einkdrv *d)
+{
+    return (d != NULL) ? d->baseline_known : 0;
 }
 
 void einkdrv_free(einkdrv *d)

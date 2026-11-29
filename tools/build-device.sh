@@ -11,14 +11,15 @@ mkdir -p "$OUT"
 # The driver is one unit: ten TUs that only make sense together, and every target
 # that touches the panel needs all of them. Listing them per target is how
 # einkdrv_io.c ended up missing from two of the three build lines.
-DRV="src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_io.c
+DRV="src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_io.c src/hw/einkdrv/einkdrv_baseline.c
      src/hw/einkdrv/einkdrv_waveform.c src/hw/einkdrv/einkdrv_init.c
      src/hw/einkdrv/einkdrv_setup.c src/hw/einkdrv/einkdrv_display.c
      src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c
-     src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c"
+     src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c
+     src/codec/wubu_crc32.c"
 CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/gui/gui_header.c src/ui/gui/gui_status.c src/ui/gui/gui_pi.c
       src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c src/compose/compose_bitmap.c
-      src/io/file_read.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c src/pack/pack.c src/image/image.c src/apps/gallery/png_chunk.c src/apps/gallery/png_sig.c src/apps/gallery/png_idat.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c
+      src/io/file_read.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c src/pack/pack.c src/image/image.c src/apps/gallery/png_chunk.c src/apps/gallery/png_sig.c src/apps/gallery/png_idat.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c
       src/eink/eink.c src/eink/eink_pi.c
       src/ui/registry/registry_load.c src/ui/registry/registry_app.c src/ui/registry/registry_json.c src/ui/registry/registry_query.c
       $DRV
@@ -43,7 +44,6 @@ gcc $CFLAGS -o "$OUT/gallery" \
     src/apps/gallery/png_chunk.c src/apps/gallery/png_sig.c src/apps/gallery/png_idat.c src/apps/gallery/png_decode.c \
     src/apps/gallery/png_filter.c \
     src/codec/wubu_inflate.c \
-    src/codec/wubu_crc32.c \
     src/image/image.c \
     src/io/file_read.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c \
     src/pack/pack.c \

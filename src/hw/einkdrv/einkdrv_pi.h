@@ -25,6 +25,10 @@ int einkdrv_pi_open(void);
 int einkdrv_pi_close(void);
 
 /* Reset + power on + VCOM, and load the full LUT. ~400ms on CM4. */
+/* 1 when this session knows what the panel is showing: a first paint can then be
+ * a partial drive instead of a 6-second slate. */
+int einkdrv_pi_has_baseline(void);
+
 int einkdrv_pi_init(void);
 
 /* Partial-LUT fast init (0xE5 0x6E / 0x50 0xD7, the v1 epd_init_part truth). */

@@ -18,6 +18,8 @@
 
 #include <string.h>
 
+#include "einkdrv_baseline.h"
+
 /* New baseline: the frame just sent is now what the glass holds, and the
  * dirty map resets because there is nothing left to re-drive. */
 void einkdrv__commit(einkdrv *d, const uint8_t *frame)
@@ -27,6 +29,10 @@ void einkdrv__commit(einkdrv *d, const uint8_t *frame)
     }
     memset(d->dirty, 0, EPD_HEIGHT);
     d->has_frame = 1;
+    d->baseline_known = 1;
+    /* Remember it for the next process: the panel keeps this page while we are
+     * gone, so a later session can drive from it instead of slating. */
+    einkdrv_baseline_save(d->last_frame, EPD_FRAME_BYTES);
 }
 
 

@@ -99,16 +99,39 @@ int menu_repaint_after_launch(menu_state *m)
     if (!m->have_frame && render_locked(m) != 0) {
         return -1;
     }
+    /* Two cases, and the driver tells us which:
+     *
+     *   baseline known   the child recorded what it drove, so the panel really
+     *                    holds that page and a partial transition back to the menu
+     *                    is computed correctly — ~0.6 s.
+     *   baseline unknown nothing recorded since a power cycle or a cleared cache:
+     *                    slate first, because a partial drive against a guessed
+     *                    baseline leaves the app's page on the glass (measured:
+     *                    the menu came back as a dark half-driven page).
+     *
+     * Both end with display(), not display_partial(): the full write drives every
+     * row, the partial path only nudges changed pixels.
+     */
+    int rc;
+    if (einkdrv_pi_has_baseline()) {
+        rc = einkdrv_pi_init_fast();
+        if (rc == 0) {
+            rc = einkdrv_pi_display(m->frame);
+        }
+        if (rc == 0) {
+            m->quality_due = 1;
+            return 0;
+        }
+        fprintf(stderr, "repaint: fast path failed (%d), slating\n", rc);
+    }
     if (einkdrv_pi_boot() != 0) {
-        fprintf(stderr, "repaint: boot failed, menu not guaranteed\n");
+        fprintf(stderr, "repaint: boot failed, menu not guaranteed");
+        fprintf(stderr, "\n");
         return -1;
     }
-    /* display(), not display_partial(): the full write drives every row; the
-     * partial path only nudges changed pixels and after a hand-over it leaves a
-     * dark, half-driven page (measured — the menu came back inverted). Same
-     * lesson as the gallery's first paint. */
     if (einkdrv_pi_display(m->frame) != 0) {
-        fprintf(stderr, "repaint: display after boot failed\n");
+        fprintf(stderr, "repaint: display after boot failed");
+        fprintf(stderr, "\n");
         return -1;
     }
     m->quality_due = 1;

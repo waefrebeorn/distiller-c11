@@ -18,13 +18,12 @@ void gallery_opts_default(gallery_opts *o)
     o->shot = -1;
     o->timeout_s = 0;
     o->no_panel = 0;
-    /* Boot is the default because a fresh session's baseline is unknown: the
-     * gallery is launched from the menu, so the glass holds the menu's page when
-     * we arrive. Painted on the partial waveform in that state the photo does not
-     * appear at all (measured: the menu stayed on the glass while the log said
-     * "0/9 bro1.png"); with the white slate first it does. Costs ~6 s once at
-     * start, and every later move is a partial repaint. */
-    o->wave = GALLERY_WAVE_BOOT;
+    /* Fast is correct here because the driver loads the baseline the previous
+     * session recorded (einkdrv_baseline.c) — measured: a partial first paint with
+     * a known baseline puts the photo up in ~0.6 s instead of ~6 s, and without one
+     * it left the menu's page on the glass. gallery_present() checks that and
+     * falls back to the slate, so this default is safe in both worlds. */
+    o->wave = GALLERY_WAVE_FAST;
 }
 
 void gallery_opts_usage(void)

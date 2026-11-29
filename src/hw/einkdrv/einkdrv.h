@@ -51,6 +51,11 @@ typedef struct einkdrv_ops {
 /* Create driver with injected transport. */
 einkdrv *einkdrv_create(const einkdrv_ops *ops);
 
+/* 1 when the driver knows what the panel is showing (a previous session recorded
+ * the frame it drove). 0 means the first paint must slate first: a partial drive
+ * against a guessed baseline leaves the previous page on the glass. */
+int einkdrv_has_baseline(const einkdrv *d);
+
 /* Full init sequence (reset + power on + VCOM). */
 int einkdrv_init(einkdrv *d);
 
