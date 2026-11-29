@@ -32,7 +32,7 @@
 #include "pack/pack.h"
 #include "panel_bench.h"
 #include "panel_menu_opts.h"
-#include "tool_time.h"
+#include "port/now.h"
 #include "ui/gui/gui.h"
 
 int main(int argc, char **argv)
@@ -72,7 +72,7 @@ int main(int argc, char **argv)
         return 2;
     }
     if (o.boot) {
-        const long tb = tool_now_ms();
+        const long tb = now_ms();
         if (einkdrv_pi_boot() != 0) {
             fprintf(stderr, "einkdrv_pi_boot failed\n");
             einkdrv_pi_close();
@@ -81,7 +81,7 @@ int main(int argc, char **argv)
             return 2;
         }
         printf("boot (full init + white refresh + partial): %ld ms\n",
-               tool_now_ms() - tb);
+               now_ms() - tb);
     } else if ((o.bench.fast ? einkdrv_pi_init_fast() : einkdrv_pi_init()) != 0) {
         fprintf(stderr, "einkdrv_pi_init failed\n");
         einkdrv_pi_close();

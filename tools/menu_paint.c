@@ -27,7 +27,7 @@ int menu_apply(menu_state *m)
     if (rc == 0) {
         rc = einkdrv_pi_display_partial(m->frame);
     }
-    m->last_action_ms = menu_now_ms();
+    m->last_action_ms = now_ms();
     if (rc == 0) {
         m->quality_due = 1;
     }

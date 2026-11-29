@@ -15,7 +15,7 @@
 #include "pack/pack.h"
 #include "hw/einkdrv/einkdrv.h"
 #include "hw/einkdrv/einkdrv_pi.h"
-#include "tool_time.h"
+#include "port/now.h"
 
 int panel_bench_render(panel_bench *b, size_t sel)
 {
@@ -65,11 +65,11 @@ int panel_bench_probe(panel_bench *b)
         if (panel_bench_render(b, b->sel) != 0) {
             return 2;
         }
-        const long t0 = tool_now_ms();
+        const long t0 = now_ms();
         if (einkdrv_pi_display(b->packed) != 0) {
             return 2;
         }
-        printf("%-10s -> display %ld ms\n", seq[k].name, tool_now_ms() - t0);
+        printf("%-10s -> display %ld ms\n", seq[k].name, now_ms() - t0);
         fflush(stdout);
     }
     return 0;
@@ -80,12 +80,12 @@ int panel_bench_quality(panel_bench *b)
     if (panel_bench_render(b, b->sel) != 0) {
         return 2;
     }
-    const long t0 = tool_now_ms();
+    const long t0 = now_ms();
     if (einkdrv_pi_refresh_quality(b->packed) != 0) {
         fprintf(stderr, "quality refresh failed\n");
         return 2;
     }
-    printf("quality refresh (%s): %ld ms\n", b->labels[b->sel], tool_now_ms() - t0);
+    printf("quality refresh (%s): %ld ms\n", b->labels[b->sel], now_ms() - t0);
     return 0;
 }
 
@@ -100,7 +100,7 @@ int panel_bench_single(panel_bench *b)
             disp = b->partial ? einkdrv_pi_display_partial(b->packed)
                               : einkdrv_pi_display(b->packed);
             if (disp == 0 && k + 1 < b->repeat) {
-                tool_sleep_ms(400);
+                sleep_ms(400);
             }
         }
     } else {
@@ -127,20 +127,20 @@ int panel_bench_sweep(panel_bench *b)
             fprintf(stderr, "render failed at %zu\n", i);
             return 2;
         }
-        const long t0 = tool_now_ms();
+        const long t0 = now_ms();
         if (b->rearm) {
             einkdrv_pi_init_fast(); /* re-arm the partial waveform per frame */
         }
         const int drc = b->fast ? einkdrv_pi_display(b->packed)
                                 : einkdrv_pi_display_partial(b->packed);
-        const long dt = tool_now_ms() - t0;
+        const long dt = now_ms() - t0;
         if (drc != 0) {
             fprintf(stderr, "partial failed at %zu\n", i);
             return 2;
         }
         printf("step %zu/%zu %-14s refresh %ldms\n", i + 1, b->count, b->labels[i], dt);
         fflush(stdout);
-        tool_sleep_ms(b->dwell_ms);
+        sleep_ms(b->dwell_ms);
     }
     return 0;
 }

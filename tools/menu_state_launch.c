@@ -83,7 +83,7 @@ int menu_launch_selected(menu_state *m)
     const uint32_t baseline_before = einkdrv_baseline_fingerprint();
     m->launching = 1;
     m->panel_open = 0;
-    m->last_action_ms = menu_now_ms();
+    m->last_action_ms = now_ms();
     pthread_mutex_unlock(&m->lock);
 
     /* Hand the hardware over: the app needs the panel (and may need the UART), and
@@ -110,7 +110,7 @@ int menu_launch_selected(menu_state *m)
         }
     }
     m->launching = 0;
-    m->last_action_ms = menu_now_ms();
+    m->last_action_ms = now_ms();
     pthread_mutex_unlock(&m->lock);
     return rc;
 }

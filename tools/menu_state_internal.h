@@ -57,6 +57,5 @@ int menu_repaint_after_launch(menu_state *m);
 /* 1 while a child owns the panel. */
 int menu_launch_busy(menu_state *m);
 
-static inline long menu_now_ms(void) { return now_ms(); }
 
 #endif /* MENU_STATE_INTERNAL_H */

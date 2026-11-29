@@ -30,7 +30,7 @@
 #include "menu_launch_task.h"
 #include "menu_routes.h"
 #include "menu_state.h"
-#include "tool_time.h"
+#include "port/now.h"
 
 static volatile sig_atomic_t g_stop;
 
@@ -56,8 +56,8 @@ static void *serve_thread(void *arg)
  * period. Runs on the main thread while the server owns its own. */
 static void idle_loop(menu_state *m, long idle_quality_ms)
 {
-    long last_quality = tool_now_ms();
-    long last_status = tool_now_ms();
+    long last_quality = now_ms();
+    long last_status = now_ms();
     while (!g_stop) {
         struct timespec ts = {.tv_sec = 0, .tv_nsec = 50 * 1000000L};
         nanosleep(&ts, NULL);
@@ -66,19 +66,19 @@ static void idle_loop(menu_state *m, long idle_quality_ms)
         if (menu_take_dirty(m)) {
             menu_apply(m);
         }
-        if (tool_now_ms() - last_status >= 15000) {
+        if (now_ms() - last_status >= 15000) {
             if (menu_refresh_status(m)) {
                 menu_apply(m);
             }
-            last_status = tool_now_ms();
+            last_status = now_ms();
         }
         if (idle_quality_ms > 0 && menu_quality_due(m) &&
             menu_idle_ms(m) >= idle_quality_ms &&
-            tool_now_ms() - last_quality >= idle_quality_ms) {
+            now_ms() - last_quality >= idle_quality_ms) {
             if (menu_quality(m) == 0) {
                 fprintf(stderr, "idle quality refresh done\n");
             }
-            last_quality = tool_now_ms();
+            last_quality = now_ms();
         }
     }
 }

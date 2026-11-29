@@ -51,7 +51,7 @@ menu_state *menu_open(const char *const *labels, size_t count, size_t selected)
         free(m);
         return NULL;
     }
-    m->last_action_ms = menu_now_ms();
+    m->last_action_ms = now_ms();
     return m;
 }
 
@@ -84,7 +84,7 @@ int menu_move(menu_state *m, int dir)
         m->selected = (m->selected + 1) % m->count;
     }
     const int sel = (int)m->selected;
-    m->last_action_ms = menu_now_ms();
+    m->last_action_ms = now_ms();
     m->dirty = 1;
     pthread_mutex_unlock(&m->lock);
     return sel;
@@ -100,7 +100,7 @@ size_t menu_select(menu_state *m, size_t index)
         m->selected = index;
     }
     const size_t sel = m->selected;
-    m->last_action_ms = menu_now_ms();
+    m->last_action_ms = now_ms();
     m->dirty = 1;
     pthread_mutex_unlock(&m->lock);
     return sel;
@@ -127,5 +127,5 @@ long menu_idle_ms(const menu_state *m)
     if (m == NULL) {
         return 0;
     }
-    return menu_now_ms() - m->last_action_ms;
+    return now_ms() - m->last_action_ms;
 }
