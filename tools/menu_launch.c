@@ -20,15 +20,10 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "port/now.h"
+
 /* sync() lives in unistd.h but glibc hides it behind _DEFAULT_SOURCE. */
 extern void sync(void);
-
-static long now_ms(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
-}
 
 int menu_launch(const char *cmd, const char *cwd, int timeout_ms)
 {

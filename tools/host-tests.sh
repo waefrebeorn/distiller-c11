@@ -11,7 +11,7 @@ mkdir -p "$OUT"
 CC=${CC:-gcc}
 BASE="-std=c11 -O2 -Wall -Wextra -Isrc -Isrc/neon -Itools"
 
-CORE="src/io/file_read.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c src/pack/pack.c src/image/image.c src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c src/compose/compose_bitmap.c"
+CORE="src/io/file_read.c src/io/netpbm.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c src/pack/pack.c src/image/image.c src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c src/compose/compose_bitmap.c"
 CORE="$CORE src/eink/eink.c src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/gui/gui_header.c src/ui/gui/gui_status.c src/ui/registry/registry_json.c src/ui/registry/registry_load.c src/ui/registry/registry_app.c src/ui/registry/registry_query.c"
 CORE="$CORE src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_io.c src/hw/einkdrv/einkdrv_baseline.c src/codec/wubu_crc32.c src/hw/einkdrv/einkdrv_waveform.c src/hw/einkdrv/einkdrv_init.c src/hw/einkdrv/einkdrv_setup.c src/hw/einkdrv/einkdrv_display.c src/hw/einkdrv/einkdrv_window.c src/hw/einkdrv/einkdrv_refresh.c src/ai/ai.c"
 
@@ -62,6 +62,8 @@ done
 # The frame cache: the baseline that makes a partial first paint correct.
 # CORE already carries the baseline TU and the CRC, so plain run (adding them
 # again here would be a duplicate definition at link time).
+# The dump writers: three files used to hand-roll these headers.
+[ -f tests/test_netpbm.c ] && run test_netpbm tests/test_netpbm.c
 [ -f tests/test_baseline.c ] && run test_baseline tests/test_baseline.c
 [ -f tests/test_file_read.c ] && run_opt test_file_read tests/test_file_read.c
 [ -f tests/test_tool_opts.c ] && run_opt test_tool_opts tests/test_tool_opts.c tools/panel_menu_opts.c tools/dump_frame_opts.c

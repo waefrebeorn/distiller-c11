@@ -22,6 +22,7 @@
 #include "dump_frame_opts.h"
 #include "pack/pack.h"
 #include "ui/gui/gui.h"
+#include "io/netpbm.h"
 
 int main(int argc, char **argv)
 {
@@ -106,18 +107,15 @@ int main(int argc, char **argv)
         gui_shell_free(g);
         return 0;
     }
-    FILE *f = fopen(o.out_path, "wb");
-    if (f == NULL) {
-        fprintf(stderr, "cannot open %s\n", o.out_path);
+    char werr[160];
+    if (netpbm_write_pgm(o.out_path, gray, w, h, werr, sizeof(werr)) != 0) {
+        fprintf(stderr, "%s\n", werr);
         free(packed);
         free(gray);
         pack_free(p);
         gui_shell_free(g);
         return 1;
     }
-    fprintf(f, "P5\n%zu %zu\n255\n", w, h);
-    fwrite(gray, 1, w * h, f);
-    fclose(f);
 
     printf("frame: %zux%zu, packed %zu bytes (%zu B/row)\n", w, h, psz, row_bytes);
     printf("black px: %zu / %zu (%.2f%%)\n", black, w * h,

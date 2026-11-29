@@ -13,6 +13,7 @@
 
 #include "hw/einkdrv/einkdrv.h"
 #include "hw/einkdrv/einkdrv_pi.h"
+#include "io/netpbm.h"
 
 int gallery_first_paint(const uint8_t *frame, gallery_wave wave)
 {
@@ -38,11 +39,8 @@ void gallery_save_pbm(const char *path, const uint8_t *frame)
     if (path == NULL || frame == NULL) {
         return;
     }
-    FILE *out = fopen(path, "wb");
-    if (out == NULL) {
-        return;
+    char err[128];
+    if (netpbm_write_pbm(path, frame, EPD_WIDTH, EPD_HEIGHT, err, sizeof(err)) != 0) {
+        fprintf(stderr, "gallery: %s\n", err);
     }
-    fprintf(out, "P4\n%u %u\n", (unsigned)EPD_WIDTH, (unsigned)EPD_HEIGHT);
-    fwrite(frame, 1, EPD_FRAME_BYTES, out);
-    fclose(out);
 }

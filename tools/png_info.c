@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "apps/gallery/png_decode.h"
+#include "io/netpbm.h"
 
 int main(int argc, char **argv)
 {
@@ -65,15 +66,13 @@ int main(int argc, char **argv)
            img.height, (double)sum / (double)n, lo, hi,
            100.0 * (double)hist[0] / (double)n);
     if (out_path != NULL) {
-        FILE *g = fopen(out_path, "wb");
-        if (g == NULL) {
-            fprintf(stderr, "cannot write %s\n", out_path);
+        char werr[160];
+        if (netpbm_write_pgm(out_path, img.gray, img.width, img.height, werr,
+                             sizeof(werr)) != 0) {
+            fprintf(stderr, "%s\n", werr);
             png_free(&img);
             return 1;
         }
-        fprintf(g, "P5\n%u %u\n255\n", img.width, img.height);
-        fwrite(img.gray, 1, n, g);
-        fclose(g);
     }
     png_free(&img);
     return 0;
