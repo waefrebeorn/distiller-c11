@@ -5,7 +5,10 @@
  *
  * File map:
  *   menu_state.c         lifecycle, labels, selection, vitals, idle policy
- *   menu_paint.c         the two panel moves: partial apply, 4G quality redraw
+ *   menu_render.c        what the page is (one renderer, three callers)
+ *   menu_paint.c         the press path: partial apply, and the dirty hand-off
+ *   menu_quality.c       the 4G redraw that restores contrast
+ *   menu_repaint.c       putting the menu back after an app owned the panel
  *   menu_state_launch.c  app hand-over: release panel, run, take it back
  */
 
@@ -42,6 +45,10 @@ struct menu_state {
     int launching;    /* a child owns the panel right now */
     long last_action_ms;
 };
+
+/* Build the packed frame for the current state into m->frame. Caller holds the
+ * lock (it reads selected/count/vitals). */
+int menu_render_locked(menu_state *m);
 
 /* Put the menu back on the glass after an app owned the panel. Caller holds the
  * session lock; the panel must already be open. Logs and falls back to a boot. */
