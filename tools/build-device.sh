@@ -35,7 +35,7 @@ gcc $CFLAGS -shared -fPIC -o "$OUT/libeink_c11.so" tools/menu_state.c tools/menu
 
 gcc $CFLAGS -o "$OUT/gallery" \
     src/apps/gallery/gallery_main.c \
-    src/apps/gallery/gallery_session.c src/apps/gallery/gallery_paint.c \
+    src/apps/gallery/gallery_session.c src/apps/gallery/gallery_present.c src/apps/gallery/gallery_browse.c src/apps/gallery/gallery_paint.c \
     src/apps/gallery/gallery_options.c \
     src/apps/gallery/gallery_view.c \
     src/apps/gallery/gallery_scan.c \
