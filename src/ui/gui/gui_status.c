@@ -7,6 +7,12 @@
 #include "gui_status.h"
 
 #include <stdio.h>
+#if !defined(_WIN32)
+#include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#endif
 #include <string.h>
 
 #define BAT_GLOB_DIR "/sys/class/power_supply"
@@ -72,6 +78,33 @@ static int probe_wifi(gui_status *out)
     return 0;
 }
 
+/* The address the header shows, so a phone on the same LAN can be pointed at the
+ * device without asking it. getifaddrs(3) is POSIX and present on the board; the
+ * workstation build has no getifaddrs, so there it stays empty and the header draws
+ * nothing — the same "unknown draws nothing" rule as the battery. */
+static void probe_ip(gui_status *out)
+{
+    out->ip[0] = '\0';
+#if !defined(_WIN32)
+    struct ifaddrs *list = NULL;
+    if (getifaddrs(&list) == 0) {
+        for (const struct ifaddrs *i = list; i != NULL; i = i->ifa_next) {
+            if (i->ifa_addr == NULL || i->ifa_addr->sa_family != AF_INET) {
+                continue;
+            }
+            const struct sockaddr_in *sin = (const struct sockaddr_in *)i->ifa_addr;
+            const unsigned char *b = (const unsigned char *)&sin->sin_addr.s_addr;
+            if (b[0] == 127) {
+                continue; /* loopback is not how anyone reaches this device */
+            }
+            snprintf(out->ip, sizeof(out->ip), "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+            break;
+        }
+        freeifaddrs(list);
+    }
+#endif
+}
+
 int gui_status_probe(gui_status *out)
 {
     if (out == NULL) {
@@ -80,7 +113,9 @@ int gui_status_probe(gui_status *out)
     out->battery_pct = -1;
     out->charging = 0;
     out->wifi = -1;
+    out->ip[0] = '\0';
     const int b = probe_battery(out);
     const int w = probe_wifi(out);
+    probe_ip(out);
     return (b == 0 || w == 0) ? 0 : -1;
 }

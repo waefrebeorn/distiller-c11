@@ -23,6 +23,7 @@ struct gui_shell {
     uint8_t last_button;
     int battery_pct; /* -1 unknown */
     int wifi_ok;     /* -1 unknown */
+    char ip[16];     /* empty when unknown: the header then draws nothing */
     eink_frame *pipe; /* dither + pack scratch, owned for the shell's life */
 };
 

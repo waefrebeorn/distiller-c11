@@ -3,6 +3,7 @@
 #include "gui_internal.h"
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 gui_shell *gui_shell_create(size_t width, size_t height)
@@ -36,6 +37,14 @@ void gui_shell_set_status(gui_shell *g, int battery_pct, int wifi_ok)
     }
     g->battery_pct = battery_pct;
     g->wifi_ok = wifi_ok;
+}
+
+void gui_shell_set_ip(gui_shell *g, const char *ip)
+{
+    if (g == NULL) {
+        return;
+    }
+    snprintf(g->ip, sizeof(g->ip), "%s", (ip != NULL) ? ip : "");
 }
 
 void gui_shell_free(gui_shell *g)

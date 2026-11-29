@@ -19,6 +19,7 @@ int menu_render_locked(menu_state *m)
         return -1;
     }
     gui_shell_set_status(g, m->battery_pct, m->wifi_ok);
+    gui_shell_set_ip(g, m->ip);
     if (gui_shell_set_menu(g, m->items, m->count) != 0) {
         gui_shell_free(g);
         return -1;

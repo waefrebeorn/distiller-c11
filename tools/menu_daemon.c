@@ -102,6 +102,12 @@ int main(int argc, char **argv)
                   cfg.launch_timeout_ms);
     fprintf(stderr, "menu daemon: %zu items, port %d, idle quality %ld ms\n", cfg.count,
             cfg.port, cfg.idle_quality_ms);
+    /* Probe the vitals before the first paint, not on the first 15 s tick: the header
+     * shows the device's address, and a page that says DISTILLER for the first
+     * quarter-minute tells a phone user nothing about where to point their browser.
+     * Measured on the glass: the address only appeared after the first refresh, which
+     * is exactly this call moving earlier. */
+    (void)menu_refresh_status(m);
     if (menu_apply(m) != 0) {
         fprintf(stderr, "first paint failed\n");
     }

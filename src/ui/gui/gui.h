@@ -38,6 +38,10 @@ typedef struct gui_menu_item {
  * blank space instead of a lie. */
 void gui_shell_set_status(gui_shell *g, int battery_pct, int wifi_ok);
 
+/* The address shown next to the title (v1's top bar showed it too: it is how you
+ * find the device's web remote without hunting for it). NULL or "" clears it. */
+void gui_shell_set_ip(gui_shell *g, const char *ip);
+
 /* Create the shell for a 240x416 display. */
 gui_shell *gui_shell_create(size_t width, size_t height);
 

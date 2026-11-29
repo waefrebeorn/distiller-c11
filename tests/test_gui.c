@@ -137,5 +137,33 @@ int main(void)
     gui_shell_free(g);
     CHECK(gui_shell_selected(NULL) == 0, "null selected safe");
 
+    /* The header address: drawing it must change the frame, and leaving it unset
+     * must not — an unknown value draws nothing is the header's whole rule, and the
+     * oracle hash above only holds if the "unset" case is byte-identical. */
+    {
+        gui_shell *h = gui_shell_create(240, 416);
+        CHECK(h != NULL, "ip: create");
+        gui_menu_item row[2] = {
+            { .label = "One", .app_id = "one" },
+            { .label = "Two", .app_id = "two" },
+        };
+        CHECK(gui_shell_set_menu(h, row, 2) == 0, "ip: set menu");
+        uint8_t without[12480], empty[12480], with[12480];
+        CHECK(gui_shell_render(h, without) == 0, "ip: render unset");
+        gui_shell_set_ip(h, "");
+        CHECK(gui_shell_render(h, empty) == 0, "ip: render empty");
+        CHECK(memcmp(without, empty, sizeof(without)) == 0,
+              "an empty address draws nothing");
+        gui_shell_set_ip(h, "192.168.1.251");
+        CHECK(gui_shell_render(h, with) == 0, "ip: render set");
+        CHECK(memcmp(without, with, sizeof(without)) != 0,
+              "the address reaches the glass");
+        gui_shell_set_ip(h, NULL);
+        CHECK(gui_shell_render(h, empty) == 0, "ip: render null-cleared");
+        CHECK(memcmp(without, empty, sizeof(without)) == 0,
+              "clearing with NULL draws nothing again");
+        gui_shell_free(h);
+    }
+
     return TEST_END("test_gui");
 }

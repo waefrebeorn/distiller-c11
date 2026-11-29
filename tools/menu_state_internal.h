@@ -35,6 +35,7 @@ struct menu_state {
     int launch_timeout_ms;
     int battery_pct;
     int wifi_ok;
+    char ip[16];      /* the address the header shows; empty when unknown */
     size_t count;
     size_t selected;
     uint8_t frame[EPD_FRAME_BYTES];

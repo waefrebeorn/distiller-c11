@@ -9,6 +9,9 @@
 
 #include "menu_state_internal.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "ui/gui/gui_status.h"
 
 /* Returns 1 when the vitals changed (the caller repaints), 0 otherwise. */
@@ -22,9 +25,12 @@ int menu_refresh_status(menu_state *m)
         return 0;
     }
     pthread_mutex_lock(&m->lock);
-    const int changed = (st.battery_pct != m->battery_pct) || (st.wifi != m->wifi_ok);
+    const int changed = (st.battery_pct != m->battery_pct) ||
+                        (st.wifi != m->wifi_ok) ||
+                        (strcmp(st.ip, m->ip) != 0);
     m->battery_pct = st.battery_pct;
     m->wifi_ok = st.wifi;
+    snprintf(m->ip, sizeof(m->ip), "%s", st.ip);
     pthread_mutex_unlock(&m->lock);
     return changed;
 }

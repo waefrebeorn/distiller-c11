@@ -10,12 +10,25 @@
 
 #include "gui_internal.h"
 
+#include <string.h>
+
 #include "icons.h"
 
 void gui_draw_header(canvas *c, const gui_shell *g, const gui_layout *l)
 {
     canvas_set_pen(c, 0);
-    canvas_draw_text_bold(c, "DISTILLER", l->margin + 2, l->header_y,
+    /* The address takes the title's place when it is known — v1's top bar did the
+     * same, and "where is this thing on the network" is worth more than the word
+     * DISTILLER. It only takes the place if it fits at the title's scale; a clipped
+     * IP is worse than none, and the indicators to its right must keep their room. */
+    const size_t icons_w = 22 + GUI_ICON_W + 12;
+    const size_t room = (g->width > l->margin * 2 + icons_w)
+                            ? g->width - l->margin * 2 - icons_w
+                            : 0;
+    const size_t ip_w = strlen(g->ip) * 6 * l->header_scale;
+    const int show_ip = (g->ip[0] != '\0' && ip_w <= room);
+    const char *title = show_ip ? g->ip : "DISTILLER";
+    canvas_draw_text_bold(c, title, l->margin + 2, l->header_y,
                           (unsigned)l->header_scale);
 
     /* Both indicators stay right-aligned and are laid out right to left:
