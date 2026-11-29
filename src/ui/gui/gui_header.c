@@ -21,7 +21,7 @@ void gui_draw_header(canvas *c, const gui_shell *g, const gui_layout *l)
      * same, and "where is this thing on the network" is worth more than the word
      * DISTILLER. It only takes the place if it fits at the title's scale; a clipped
      * IP is worse than none, and the indicators to its right must keep their room. */
-    const size_t icons_w = 22 + GUI_ICON_W + 12;
+    const size_t icons_w = 22 + GUI_LINK_W + 12;
     const size_t room = (g->width > l->margin * 2 + icons_w)
                             ? g->width - l->margin * 2 - icons_w
                             : 0;
@@ -47,11 +47,12 @@ void gui_draw_header(canvas *c, const gui_shell *g, const gui_layout *l)
         cursor = bat_x;
     }
 
-    const size_t icon_x = (cursor > GUI_ICON_W + 2) ? cursor - GUI_ICON_W - 4 : l->margin;
-    canvas_draw_icon(c, gui_icon_wifi, icon_x, l->header_y, GUI_ICON_W, GUI_ICON_H);
+    const size_t icon_x =
+        (cursor > GUI_LINK_W + 2) ? cursor - GUI_LINK_W - 4 : l->margin;
+    canvas_draw_icon(c, gui_icon_link, icon_x, l->header_y, GUI_LINK_W, GUI_LINK_H);
     if (g->wifi_ok == 0) {
         /* Link down: the same icon with a slash through it. */
-        for (size_t d = 0; d < GUI_ICON_H; ++d) {
+        for (size_t d = 0; d < GUI_LINK_H; ++d) {
             canvas_set_pen(c, 255);
             canvas_vline(c, icon_x + d, l->header_y + d, 1, 1);
         }

@@ -18,6 +18,9 @@
 # Allowlisted on purpose, not by accident:
 #   src/neon/neon_dot_q4k_q8k.c   one SIMD kernel, split only if the ISA split
 #                                 is real
+#   src/ui/gui/icons.h            generated art: ten bitmaps, no logic. Its length is
+#                                 a property of the pictograms, not of the design, and
+#                                 tools/gen_icons.c rewrites it from assets/icons
 # wubu_inflate.c used to be here ("vendored from WuBuOS, splitting would diverge from
 # the source"). It was split anyway, into bits/inline, huff, block, driver and gzip
 # wrapper, and the decode output was proven identical over a corpus zlib itself
@@ -33,7 +36,8 @@ set -u
 MAX=${1:-160}
 HMAX=${HMAX:-150}
 HINC_MAX=${HINC_MAX:-8}
-ALLOW="src/neon/neon_dot_q4k_q8k.c"
+ALLOW="src/neon/neon_dot_q4k_q8k.c
+src/ui/gui/icons.h"
 
 is_allowed() {
     for a in $ALLOW; do
@@ -65,8 +69,12 @@ for f in $(find src tools -name '*.h' | sort); do
     hinc=$(grep -c '^#include' "$f" 2>/dev/null || true)
     [ -z "$hinc" ] && hinc=0
     if [ "$hn" -gt "$HMAX" ] || [ "$hinc" -gt "$HINC_MAX" ]; then
-        printf 'HEADER %4d lines, %2d includes  %s\n' "$hn" "$hinc" "$f"
-        hind=$((hind + 1))
+        if is_allowed "$f"; then
+            printf 'allow  %4d lines  %s\n' "$hn" "$f"
+        else
+            printf 'HEADER %4d lines, %2d includes  %s\n' "$hn" "$hinc" "$f"
+            hind=$((hind + 1))
+        fi
     fi
 done
 
