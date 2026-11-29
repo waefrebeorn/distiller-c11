@@ -9,6 +9,8 @@
 
 #include "menu_routes.h"
 
+#include "menu_route_names.h"
+
 #include "menu_launch_task.h"
 
 #include <stdio.h>
@@ -52,13 +54,16 @@ int menu_routes_handle(void *ud, menu_req *r)
         return 0;
     }
     int moved = 0;
-    if (strcmp(r->btn, "up") == 0) {
+    switch (menu_route_kind_of(r->btn)) {
+    case MENU_ROUTE_UP:
         menu_move(m, -1);
         moved = 1;
-    } else if (strcmp(r->btn, "down") == 0) {
+        break;
+    case MENU_ROUTE_DOWN:
         menu_move(m, 1);
         moved = 1;
-    } else if (strcmp(r->btn, "select") == 0) {
+        break;
+    case MENU_ROUTE_SELECT:
         /* Launch whatever the registry says this row runs. The hand-over (stop the
          * SAM monitor, release the panel, run, take it back, repaint, restart the
          * monitor) belongs to the launch worker, so this answer does not wait for
@@ -67,7 +72,20 @@ int menu_routes_handle(void *ud, menu_req *r)
             return -1;
         }
         return launch_task_submit(g_launch) == 0 ? 0 : -1;
-    } else if (strncmp(r->btn, "app", 3) == 0) {
+    case MENU_ROUTE_SHUTDOWN:
+        /* v1's key 8: a full-waveform redraw so the glass is left legible. It blocks
+         * this one request for ~6 s, exactly as the hardware key does, and that is
+         * the point of it — an explicit "leave it clean" is worth waiting for. */
+        return menu_quality(m) == 0 ? 0 : -1;
+    case MENU_ROUTE_BACK:
+        /* Accepted and deliberately inert at menu level. In v1, "back" is the
+         * UP+SELECT gesture that apps detect, not a menu action; replaying it here
+         * would move the selection and then launch, which is what v1's menu actually
+         * did when that button was tapped. The gesture belongs to a child app, and a
+         * child owns the UART while it runs — so the honest answer is "seen, nothing
+         * to go back to". */
+        return 0;
+    case MENU_ROUTE_APP: {
         /* Tap-to-launch from the dashboard: pick the row, then run it.
          *
          * The index must be checked against the menu, not just passed to
@@ -76,9 +94,6 @@ int menu_routes_handle(void *ud, menu_req *r)
          * row happened to be selected — a request the browser can send by typo,
          * starting an app nobody asked for. */
         const char *digits = r->btn + 3;
-        if (digits[0] < '0' || digits[0] > '9') {
-            return -1; /* "apple" is not app 0 */
-        }
         for (const char *p = digits; *p != '\0'; ++p) {
             if (*p < '0' || *p > '9') {
                 return -1;
@@ -93,9 +108,9 @@ int menu_routes_handle(void *ud, menu_req *r)
             return -1;
         }
         return launch_task_submit(g_launch) == 0 ? 0 : -1;
-    } else if (strcmp(r->btn, "back") == 0) {
-        moved = 1;
-    } else {
+    }
+    case MENU_ROUTE_NONE:
+    default:
         return -1;
     }
     /* The press is recorded and answered; the repaint happens on the panel

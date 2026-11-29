@@ -66,6 +66,8 @@ done
 # The launch command rules: pure string policy, no process spawned.
 [ -f tests/test_menu_launch_cmd.c ] && run_opt test_menu_launch_cmd tests/test_menu_launch_cmd.c tools/menu_launch_cmd.c
 # The inflater, against streams real zlib wrote.
+# The button names v1's phone remote sends.
+[ -f tests/test_route_names.c ] && run_opt test_route_names tests/test_route_names.c tools/menu_route_names.c
 [ -f tests/test_zlib.c ] && run_opt test_zlib tests/test_zlib.c src/codec/wubu_inflate.c src/codec/wubu_huff.c src/codec/wubu_block.c src/codec/wubu_gunzip.c
 [ -f tests/test_netpbm.c ] && run test_netpbm tests/test_netpbm.c
 [ -f tests/test_baseline.c ] && run test_baseline tests/test_baseline.c
