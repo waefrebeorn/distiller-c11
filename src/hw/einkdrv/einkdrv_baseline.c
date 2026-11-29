@@ -10,6 +10,7 @@
 #include "einkdrv_baseline.h"
 
 #include <stdio.h>
+#include <sys/stat.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -115,4 +116,25 @@ void einkdrv_baseline_save(const uint8_t *frame, size_t bytes)
             remove(tmp);
         }
     }
+}
+
+uint32_t einkdrv_baseline_fingerprint(void)
+{
+    FILE *f = fopen(einkdrv_baseline_path(), "rb");
+    if (f == NULL) {
+        return 0;
+    }
+    uint8_t header[BL_HEADER];
+    uint32_t crc = 0;
+    if (fread(header, 1, sizeof(header), f) == sizeof(header) &&
+        memcmp(header, BL_MAGIC, BL_MAGIC_LEN) == 0) {
+        memcpy(&crc, header + BL_MAGIC_LEN + 4, 4);
+    }
+    fclose(f);
+    return crc; /* 0 = nothing usable, and a real frame's CRC is checked anyway */
+}
+
+void einkdrv_baseline_invalidate(void)
+{
+    remove(einkdrv_baseline_path());
 }

@@ -63,6 +63,8 @@ done
 # CORE already carries the baseline TU and the CRC, so plain run (adding them
 # again here would be a duplicate definition at link time).
 # The dump writers: three files used to hand-roll these headers.
+# The launch command rules: pure string policy, no process spawned.
+[ -f tests/test_menu_launch_cmd.c ] && run_opt test_menu_launch_cmd tests/test_menu_launch_cmd.c tools/menu_launch_cmd.c
 [ -f tests/test_netpbm.c ] && run test_netpbm tests/test_netpbm.c
 [ -f tests/test_baseline.c ] && run test_baseline tests/test_baseline.c
 [ -f tests/test_file_read.c ] && run_opt test_file_read tests/test_file_read.c

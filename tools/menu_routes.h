@@ -11,6 +11,10 @@
 #include "menu_http.h"
 
 /* Remember which SAM device to restart after an app exits (NULL = none). */
+struct launch_task;
+/* The launch worker both launch paths submit to (and whose state /status reports). */
+void menu_routes_set_launch(struct launch_task *t);
+
 void menu_routes_set_buttons(const char *dev);
 void menu_routes_set_buttons_state(int on);
 

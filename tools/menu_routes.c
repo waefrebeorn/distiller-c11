@@ -9,6 +9,8 @@
 
 #include "menu_routes.h"
 
+#include "menu_launch_task.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +20,9 @@
 
 static const char *g_buttons_dev; /* NULL when the hardware buttons are off */
 static int g_buttons_on;
+static launch_task *g_launch;
+
+void menu_routes_set_launch(launch_task *t) { g_launch = t; }
 
 void menu_routes_set_buttons(const char *dev)
 {
@@ -35,8 +40,9 @@ int menu_routes_handle(void *ud, menu_req *r)
     menu_state *m = (menu_state *)ud;
     if (r->btn == NULL) { /* status */
         const int n = snprintf(r->out, r->cap,
-                               "{\"count\":%zu,\"selected\":%zu,\"labels\":[",
-                               menu_count(m), menu_selected(m));
+                               "{\"count\":%zu,\"selected\":%zu,\"launch\":\"%s\",\"labels\":[",
+                               menu_count(m), menu_selected(m),
+                               launch_task_state_name(g_launch));
         int off = n;
         for (size_t i = 0; i < menu_count(m) && off < (int)r->cap - 8; i++) {
             off += snprintf(r->out + off, r->cap - (size_t)off, "%s\"%s\"",
@@ -53,22 +59,14 @@ int menu_routes_handle(void *ud, menu_req *r)
         menu_move(m, 1);
         moved = 1;
     } else if (strcmp(r->btn, "select") == 0) {
-        /* Launch whatever the registry says this row runs; the panel is handed
-         * over and taken back inside menu_launch_selected. */
-        if (!menu_selected_launchable(m)) {
+        /* Launch whatever the registry says this row runs. The hand-over (stop the
+         * SAM monitor, release the panel, run, take it back, repaint, restart the
+         * monitor) belongs to the launch worker, so this answer does not wait for
+         * the child to exit. */
+        if (!menu_selected_launchable(m) || g_launch == NULL) {
             return -1;
         }
-        /* v1 stops SAM monitoring before hand-off: the child opens the same
-         * UART, and two readers split the byte stream. Restart it after. */
-        if (g_buttons_on) {
-            menu_buttons_stop();
-        }
-        const int rc = menu_launch_selected(m);
-        if (g_buttons_on) {
-            g_buttons_on = (menu_buttons_start(g_buttons_dev, 9600, menu_routes_on_key, m) == 0);
-        }
-        fprintf(stderr, "launch %s -> %d\n", menu_label(m, menu_selected(m)), rc);
-        return rc >= 0 ? 0 : -1;
+        return launch_task_submit(g_launch) == 0 ? 0 : -1;
     } else if (strncmp(r->btn, "app", 3) == 0) {
         /* Tap-to-launch from the dashboard: pick the row, then run it.
          *
@@ -91,18 +89,10 @@ int menu_routes_handle(void *ud, menu_req *r)
             return -1;
         }
         menu_select(m, (size_t)idx);
-        if (!menu_selected_launchable(m)) {
+        if (!menu_selected_launchable(m) || g_launch == NULL) {
             return -1;
         }
-        if (g_buttons_on) {
-            menu_buttons_stop();
-        }
-        const int lrc = menu_launch_selected(m);
-        if (g_buttons_on) {
-            g_buttons_on = (menu_buttons_start(g_buttons_dev, 9600, menu_routes_on_key, m) == 0);
-        }
-        fprintf(stderr, "launch %s -> %d\n", menu_label(m, menu_selected(m)), lrc);
-        return lrc >= 0 ? 0 : -1;
+        return launch_task_submit(g_launch) == 0 ? 0 : -1;
     } else if (strcmp(r->btn, "back") == 0) {
         moved = 1;
     } else {

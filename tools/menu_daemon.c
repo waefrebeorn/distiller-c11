@@ -27,6 +27,7 @@
 #include "menu_buttons.h"
 #include "menu_config.h"
 #include "menu_http.h"
+#include "menu_launch_task.h"
 #include "menu_routes.h"
 #include "menu_state.h"
 #include "tool_time.h"
@@ -111,6 +112,17 @@ int main(int argc, char **argv)
             fprintf(stderr, "buttons: %s unavailable (v1 menu still owns it?)\n",
                     cfg.buttons_dev);
         }
+    }
+
+    /* One worker owns the launch hand-over. Both the dashboard's /app/N and the
+     * SAM select key submit to it and answer immediately, so a 12-second app no
+     * longer holds a request open. */
+    launch_task *launch = launch_task_create(m, cfg.buttons_dev);
+    if (launch == NULL) {
+        fprintf(stderr, "launch worker unavailable, apps cannot start\n");
+    } else {
+        launch_task_set_key_handler(launch, menu_routes_on_key, m);
+        menu_routes_set_launch(launch);
     }
 
     /* The dashboard and the idle policy are both always on: an earlier version

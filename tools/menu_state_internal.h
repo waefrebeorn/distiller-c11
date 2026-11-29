@@ -39,12 +39,16 @@ struct menu_state {
     int quality_due;
     int dirty;        /* the selection changed and the glass is stale */
     int panel_open;
+    int launching;    /* a child owns the panel right now */
     long last_action_ms;
 };
 
 /* Put the menu back on the glass after an app owned the panel. Caller holds the
  * session lock; the panel must already be open. Logs and falls back to a boot. */
 int menu_repaint_after_launch(menu_state *m);
+
+/* 1 while a child owns the panel. */
+int menu_launch_busy(menu_state *m);
 
 static inline long menu_now_ms(void) { return now_ms(); }
 

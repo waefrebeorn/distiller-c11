@@ -46,9 +46,10 @@ static const char PAGE[] =
     "s.labels[i]+'</button>';}"
     "document.getElementById('list').innerHTML=h;"
     "document.getElementById('stat').textContent="
-    "s.selected+'/'+s.count+' selected';"
+    "s.selected+'/'+s.count+' selected'+(s.launch=='running'?' - launching...':"
+    "(s.launch=='failed'?' - last launch failed':''));"
     "document.title='Distiller '+s.labels[s.selected];});}"
-    "load();setInterval(load,4000);"
+    "load();setInterval(load,2000);"
     "</script></body></html>";
 
 const char *menu_http_page(void)
