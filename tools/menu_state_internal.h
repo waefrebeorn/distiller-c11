@@ -37,6 +37,7 @@ struct menu_state {
     uint8_t frame[EPD_FRAME_BYTES];
     int have_frame;
     int quality_due;
+    int dirty;        /* the selection changed and the glass is stale */
     int panel_open;
     long last_action_ms;
 };

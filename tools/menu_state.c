@@ -85,6 +85,7 @@ int menu_move(menu_state *m, int dir)
     }
     const int sel = (int)m->selected;
     m->last_action_ms = menu_now_ms();
+    m->dirty = 1;
     pthread_mutex_unlock(&m->lock);
     return sel;
 }
@@ -100,6 +101,7 @@ size_t menu_select(menu_state *m, size_t index)
     }
     const size_t sel = m->selected;
     m->last_action_ms = menu_now_ms();
+    m->dirty = 1;
     pthread_mutex_unlock(&m->lock);
     return sel;
 }

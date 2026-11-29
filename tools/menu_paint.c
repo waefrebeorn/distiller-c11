@@ -63,6 +63,23 @@ int menu_apply(menu_state *m)
     return rc;
 }
 
+/* The press path marks the glass stale and returns; this is the one place that
+ * hands the request to the single panel-owning thread. */
+int menu_take_dirty(menu_state *m)
+{
+    if (m == NULL) {
+        return 0;
+    }
+    pthread_mutex_lock(&m->lock);
+    int d = 0;
+    if (m->panel_open) { /* a child app owns the panel: leave the request queued */
+        d = m->dirty;
+        m->dirty = 0;
+    }
+    pthread_mutex_unlock(&m->lock);
+    return d;
+}
+
 int menu_quality(menu_state *m)
 {
     if (m == NULL) {
@@ -120,6 +137,7 @@ int menu_repaint_after_launch(menu_state *m)
         }
         if (rc == 0) {
             m->quality_due = 1;
+            m->dirty = 0;
             return 0;
         }
         fprintf(stderr, "repaint: fast path failed (%d), slating\n", rc);

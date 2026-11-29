@@ -58,6 +58,10 @@ int menu_refresh_status(menu_state *m);
 /* 1 when a partial drive has happened since the last quality refresh, i.e. the
  * screen has residue waiting to be cleaned. Lets the idle policy fire ONCE per
  * quiet period instead of every poll. */
+/* 1 when the selection changed and the glass is stale. Clears the flag, and
+ * refuses (0, flag kept) while an app owns the panel. */
+int menu_take_dirty(menu_state *m);
+
 int menu_quality_due(const menu_state *m);
 
 /* ms since the last user action (menu_move/menu_apply), for idle policy. */

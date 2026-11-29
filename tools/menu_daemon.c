@@ -58,8 +58,13 @@ static void idle_loop(menu_state *m, long idle_quality_ms)
     long last_quality = tool_now_ms();
     long last_status = tool_now_ms();
     while (!g_stop) {
-        struct timespec ts = {.tv_sec = 0, .tv_nsec = 250 * 1000000L};
+        struct timespec ts = {.tv_sec = 0, .tv_nsec = 50 * 1000000L};
         nanosleep(&ts, NULL);
+        /* Presses only mark the glass stale; this thread owns the drive, so a
+         * press lands within one tick instead of waiting behind a 4G refresh. */
+        if (menu_take_dirty(m)) {
+            menu_apply(m);
+        }
         if (tool_now_ms() - last_status >= 15000) {
             if (menu_refresh_status(m)) {
                 menu_apply(m);

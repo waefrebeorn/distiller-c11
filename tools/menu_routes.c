@@ -108,19 +108,18 @@ int menu_routes_handle(void *ud, menu_req *r)
     } else {
         return -1;
     }
-    if (!moved) {
-        return -1;
-    }
-    return menu_apply(m) == 0 ? 0 : -1;
+    /* The press is recorded and answered; the repaint happens on the panel
+     * thread. Driving here is what made a press during the 4G quality pass wait
+     * 5.8 s for the lock. */
+    return moved ? 0 : -1;
 }
 
 /* Hardware buttons share the daemon's state machine. */
 void menu_routes_on_key(void *ud, int key)
 {
     menu_state *m = (menu_state *)ud;
-    if (key == 1 || key == 2) { /* up / down */
+    if (key == 1 || key == 2) { /* up / down: the panel thread paints */
         menu_move(m, key == 1 ? -1 : 1);
-        menu_apply(m);
     } else if (key == 8) { /* shutdown: leave the panel in a clean state */
         menu_quality(m);
     }
