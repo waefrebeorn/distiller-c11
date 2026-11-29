@@ -9,7 +9,8 @@
  * File map:
  *   compose_core.c   lifecycle, buffer access, pen, whole-canvas invert
  *   compose_text.c   the 5x7 font, glyph blit, text metrics/alignment
- *   compose_draw.c   rects, rounded rects, rules, icons, region invert
+ *   compose_draw.c   rects, rules, icons, region invert
+ *   compose_round.c  rounded rects, filled and outlined, over one shared box
  *
  * Pixel convention: 0 = black ink, 255 = paper. Every drawing call writes the
  * current pen; pack_bits() maps nonzero -> 1 = white.

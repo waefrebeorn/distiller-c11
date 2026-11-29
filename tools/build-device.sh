@@ -18,7 +18,7 @@ DRV="src/hw/einkdrv/einkdrv_core.c src/hw/einkdrv/einkdrv_io.c src/hw/einkdrv/ei
      src/hw/einkdrv/einkdrv_pi_api.c src/hw/einkdrv/einkdrv_pi_gpio.c
      src/codec/wubu_crc32.c"
 CORE="src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c src/ui/gui/gui_header.c src/ui/gui/gui_status.c src/ui/gui/gui_pi.c
-      src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c src/compose/compose_bitmap.c
+      src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c src/compose/compose_draw.c src/compose/compose_round.c src/compose/compose_bitmap.c
       src/io/file_read.c src/io/netpbm.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c src/pack/pack.c src/image/image.c src/apps/gallery/png_chunk.c src/apps/gallery/png_sig.c src/apps/gallery/png_idat.c src/apps/gallery/png_decode.c src/apps/gallery/png_filter.c src/codec/wubu_inflate.c
       src/eink/eink.c src/eink/eink_pi.c
       src/ui/registry/registry_load.c src/ui/registry/registry_app.c src/ui/registry/registry_json.c src/ui/registry/registry_query.c
@@ -53,10 +53,10 @@ gcc $CFLAGS -o "$OUT/gallery" \
 
 # Diagnostics. They are small, they get used whenever the panel or a registry misbehaves,
 # and they were being compiled by hand — which is how a tool rots without anyone noticing.
-gcc $CFLAGS -o "$OUT/dump_frame" tools/dump_frame.c tools/dump_frame_opts.c     src/io/netpbm.c src/pack/pack.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c src/eink/eink.c src/image/image.c src/ui/gui/gui_core.c src/ui/gui/gui_render.c     src/ui/gui/gui_row.c src/ui/gui/gui_header.c src/ui/gui/gui_status.c     src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c     src/compose/compose_draw.c src/compose/compose_bitmap.c
+gcc $CFLAGS -o "$OUT/dump_frame" tools/dump_frame.c tools/dump_frame_opts.c     src/io/netpbm.c src/pack/pack.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c src/eink/eink.c src/image/image.c src/ui/gui/gui_core.c src/ui/gui/gui_render.c     src/ui/gui/gui_row.c src/ui/gui/gui_header.c src/ui/gui/gui_status.c     src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c     src/compose/compose_draw.c src/compose/compose_round.c src/compose/compose_bitmap.c
 gcc $CFLAGS -o "$OUT/png_info" tools/png_info.c     src/apps/gallery/png_chunk.c src/apps/gallery/png_sig.c src/apps/gallery/png_idat.c src/apps/gallery/png_decode.c     src/apps/gallery/png_filter.c src/codec/wubu_inflate.c src/codec/wubu_crc32.c     src/io/file_read.c src/io/netpbm.c src/image/image.c
 gcc $CFLAGS -o "$OUT/reg_dump" tools/reg_dump.c     src/ui/registry/registry_load.c src/ui/registry/registry_app.c     src/ui/registry/registry_json.c src/ui/registry/registry_query.c     src/io/file_read.c src/io/netpbm.c
-gcc $CFLAGS -o "$OUT/gui_oracle" tools/gui_oracle.c     src/eink/eink.c src/image/image.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c src/pack/pack.c     src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c     src/compose/compose_draw.c src/compose/compose_bitmap.c     src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c     src/ui/gui/gui_header.c src/ui/gui/gui_status.c
+gcc $CFLAGS -o "$OUT/gui_oracle" tools/gui_oracle.c     src/eink/eink.c src/image/image.c src/dither/dither_core.c src/dither/dither_bayer.c src/dither/dither_fs.c src/pack/pack.c     src/compose/compose_core.c src/compose/compose_text.c src/compose/compose_font.c     src/compose/compose_draw.c src/compose/compose_round.c src/compose/compose_bitmap.c     src/ui/gui/gui_core.c src/ui/gui/gui_render.c src/ui/gui/gui_row.c     src/ui/gui/gui_header.c src/ui/gui/gui_status.c
 gcc $CFLAGS -o "$OUT/i2c_probe" tools/i2c_probe.c
 
 echo "built: $OUT/menu_daemon $OUT/panel_menu $OUT/libeink_c11.so $OUT/gallery $OUT/badapple"
