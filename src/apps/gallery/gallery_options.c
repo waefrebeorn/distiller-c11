@@ -18,9 +18,13 @@ void gallery_opts_default(gallery_opts *o)
     o->shot = -1;
     o->timeout_s = 0;
     o->no_panel = 0;
-    /* 1-bit content goes out on the partial waveform: same result as the 4G
-     * LUT on white (measured 58.5 vs v1's 58.7) for a tenth of the time. */
-    o->wave = GALLERY_WAVE_FAST;
+    /* Boot is the default because a fresh session's baseline is unknown: the
+     * gallery is launched from the menu, so the glass holds the menu's page when
+     * we arrive. Painted on the partial waveform in that state the photo does not
+     * appear at all (measured: the menu stayed on the glass while the log said
+     * "0/9 bro1.png"); with the white slate first it does. Costs ~6 s once at
+     * start, and every later move is a partial repaint. */
+    o->wave = GALLERY_WAVE_BOOT;
 }
 
 void gallery_opts_usage(void)
