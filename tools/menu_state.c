@@ -117,25 +117,6 @@ const char *menu_label(const menu_state *m, size_t i)
     return m->items[i].label;
 }
 
-/* Returns 1 when the vitals changed (the caller repaints), 0 otherwise. An
- * unreadable gauge leaves the previous value alone instead of clearing it. */
-int menu_refresh_status(menu_state *m)
-{
-    if (m == NULL) {
-        return 0;
-    }
-    gui_status st;
-    if (gui_status_probe(&st) != 0) {
-        return 0;
-    }
-    pthread_mutex_lock(&m->lock);
-    const int changed = (st.battery_pct != m->battery_pct) || (st.wifi != m->wifi_ok);
-    m->battery_pct = st.battery_pct;
-    m->wifi_ok = st.wifi;
-    pthread_mutex_unlock(&m->lock);
-    return changed;
-}
-
 int menu_quality_due(const menu_state *m)
 {
     return m ? m->quality_due : 0;
